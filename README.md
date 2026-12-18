@@ -5,7 +5,7 @@
 ## הפעלת Studio בלבד מ־Docker Hub
 
 ```sh
-docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.0
+docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.1
 ```
 
 פתחו את [Studio](http://localhost:8085) והגדירו שרת Jenkins ב־Connections. כדי להתחבר מהמכולה לשירות במחשב עם Docker Desktop השתמשו ב־`host.docker.internal`. להפעלה עם Jenkins Lab השתמשו ב־Compose לפי ההוראות בהמשך. השירות מיועד לשימוש מקומי של משתמש יחיד. אל תחשפו את הפורט לרשת. קובץ SQLite מכיל פרטי חיבור וגיבויי תצורה ויש להגביל אליו גישה.
@@ -21,11 +21,11 @@ docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data
 GitHub Actions בונה ובודק את Studio ב־main ובבקשות מיזוג. פרסום ל־Docker Hub מתבצע רק מתגית Git תקינה כשם תגית Docker. הגדירו ב־Actions את הסוד `DOCKERHUB_TOKEN` עם הרשאת כתיבה ליעד. לדוגמה, לפרסום גרסה חדשה מתוך commit שנבדק:
 
 ```sh
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.2
+git push origin v1.0.2
 ```
 
-התוצאה היא `oshri1997/jenkins-parameter-studio:v1.0.1` עבור Linux AMD64. אין שינוי אוטומטי ל־latest. ה־Lab נשאר רכיב מקומי של Compose.
+התוצאה היא `oshri1997/jenkins-parameter-studio:v1.0.2` עבור Linux AMD64. אין שינוי אוטומטי ל־latest. ה־Lab נשאר רכיב מקומי של Compose.
 
 ## עבודה בקנבס
 

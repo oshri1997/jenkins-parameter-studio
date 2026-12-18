@@ -39,7 +39,8 @@ jobs:
         run: |
           docker run --name studio-test -d -p 127.0.0.1:8085:8085 studio:test
           trap 'docker logs studio-test; docker rm -f studio-test' EXIT
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8085/api/health | grep -q '"status":"ok"'
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 -o health.json http://127.0.0.1:8085/api/health
+          grep -q '"status":"ok"' health.json
           curl -fsS http://127.0.0.1:8085/ | grep -q 'Jenkins Parameter Studio'
 
       - name: Publish Studio to Docker Hub
