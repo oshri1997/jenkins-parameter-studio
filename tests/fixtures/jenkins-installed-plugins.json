@@ -1,0 +1,407 @@
+{
+  "jenkins": "2.580.3",
+  "plugins": [
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "antisamy-markup-formatter",
+      "version": "173.v680e3a_b_69ff3"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "apache-httpcomponents-client-4-api",
+      "version": "4.5.14-269.vfa_2321039a_83"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "asm-api",
+      "version": "9.11.1-226.vff833a_e4c58e"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "bouncycastle-api",
+      "version": "2.30.1.87-312.v7904f076cdfd"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "branch-api",
+      "version": "2.1303.v9f3b_95dc329d"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "caffeine-api",
+      "version": "3.3.1-214.v18eb_56b_34920"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "cloudbees-folder",
+      "version": "6.1107.v31f8955765c8"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "commons-lang3-api",
+      "version": "3.21.0-122.v6a_ea_4fd34049"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "commons-text-api",
+      "version": "1.15.0-218.va_61573470393"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "credentials",
+      "version": "1525.va_cb_e1fa_4cc2a_"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "credentials-binding",
+      "version": "728.v902a_273b_8947"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "display-url-api",
+      "version": "2.226.vff1391f4a_9c4"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "durable-task",
+      "version": "693.v48cb_3a_dd448a_"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "editable-choice",
+      "version": "78.v6e8311af39fb"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "extensible-choice-parameter",
+      "version": "265.vdd26b_27b_a_d52"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "file-parameters",
+      "version": "433.va_0b_80359d54d"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "git",
+      "version": "5.11.1"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "git-client",
+      "version": "6.7.3"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "git-parameter",
+      "version": "462.463.v496a_59f698e5"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "gson-api",
+      "version": "2.15.0-212.v085f60a_8093b_"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "instance-identity",
+      "version": "203.v15e81a_1b_7a_38"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "ionicons-api",
+      "version": "113.ve4e1b_0b_09616"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "jackson-annotations2-api",
+      "version": "2.23-28.v3db_d0f5f2387"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "jackson2-api",
+      "version": "2.22.4-449.v4ee9f4ec4123"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "jakarta-activation-api",
+      "version": "2.1.4-1"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "jakarta-mail-api",
+      "version": "2.1.5-1"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "jakarta-xml-bind-api",
+      "version": "4.0.9-19.v2b_a_5b_44d9a_1c"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "javax-activation-api",
+      "version": "1.2.0-8"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "jaxb",
+      "version": "2.3.9-143.v5979df3304e6"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "joda-time-api",
+      "version": "2.15.2-217.veb_c26565f52f"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "jquery3-api",
+      "version": "3.8.0-763.vde263c2767db_"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "json-api",
+      "version": "20261213-235.v45ea_a_9ef118b_"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "list-git-branches-parameter",
+      "version": "76.v7a_a_7a_5065278"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "mailer",
+      "version": "534.v1b_36f5864073"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "mina-sshd-api-common",
+      "version": "2.20.1-199.v8ce76b_c93542"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "mina-sshd-api-core",
+      "version": "2.20.1-199.v8ce76b_c93542"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "multiselect-parameter",
+      "version": "1.8"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "parameter-separator",
+      "version": "362.v320cccb_33c3a_"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "pipeline-build-step",
+      "version": "609.v509153b_3e9ed"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "pipeline-groovy-lib",
+      "version": "822.vc95f70dea_db_7"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "pipeline-input-step",
+      "version": "569.v0f8e151653c2"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "pipeline-milestone-step",
+      "version": "152.v6e22b_8cfc66c"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "pipeline-model-api",
+      "version": "2.2296.vdf475b_647b_d8"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "pipeline-model-definition",
+      "version": "2.2296.vdf475b_647b_d8"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "pipeline-model-extensions",
+      "version": "2.2296.vdf475b_647b_d8"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "pipeline-stage-step",
+      "version": "345.va_96187909426"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "pipeline-stage-tags-metadata",
+      "version": "2.2296.vdf475b_647b_d8"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "plain-credentials",
+      "version": "199.v9f8e1f741799"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "scm-api",
+      "version": "732.v830c71a_cfed3"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "script-security",
+      "version": "1436.1438.v3dc5ef7d16f2"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "snakeyaml-api",
+      "version": "2.7-152.vc672728cf536"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "ssh-credentials",
+      "version": "372.va_250881b_08cd"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "structs",
+      "version": "362.va_b_695ef4fdf9"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "uno-choice",
+      "version": "2.8.11"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "validating-string-parameter",
+      "version": "345.v0f4330488a_f6"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "variant",
+      "version": "70.va_d9f17f859e0"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "woodstox-core-api",
+      "version": "7.3.0-16.v017f30ed004c"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-aggregator",
+      "version": "608.v67378e9d3db_1"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-api",
+      "version": "1429.v7a_1b_efb_a_f7c5"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-basic-steps",
+      "version": "1135.va_71e373564a_3"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-cps",
+      "version": "4407.v05c0cb_8fb_827"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-durable-task-step",
+      "version": "1479.v56e587f413a_7"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-job",
+      "version": "1624.ve973eb_34e031"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-multibranch",
+      "version": "842.v3a_b_59b_57b_e6e"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-scm-step",
+      "version": "487.v41313a_96b_65d"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-step-api",
+      "version": "741.v5263d8b_93a_2b_"
+    },
+    {
+      "active": true,
+      "enabled": true,
+      "shortName": "workflow-support",
+      "version": "1035.v6a_23b_e298a_5d"
+    }
+  ]
+}

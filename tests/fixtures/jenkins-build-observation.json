@@ -1,0 +1,14 @@
+{
+  "build": 2,
+  "result": "SUCCESS",
+  "labelsVisibleWhenHidden": {
+    "DEV_SERVER": true,
+    "GIT_BRANCH": true
+  },
+  "submittedValues": {
+    "BUILD_TYPE": "TAG",
+    "DEV_SERVER": "",
+    "GIT_TAG": "v1.2",
+    "GIT_BRANCH": ""
+  }
+}

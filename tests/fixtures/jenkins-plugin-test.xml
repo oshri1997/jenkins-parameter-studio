@@ -1,0 +1,158 @@
+<?xml version="1.1" encoding="UTF-8"?>
+<project>
+  <actions/>
+  <keepDependencies>false</keepDependencies>
+  <properties>
+    <hudson.model.ParametersDefinitionProperty>
+      <parameterDefinitions>
+        <org.biouno.unochoice.ChoiceParameter plugin="uno-choice@2.8.11">
+          <name>MODE</name>
+          <description></description>
+          <randomName>choice-parameter-9553200247086871</randomName>
+          <visibleItemCount>0</visibleItemCount>
+          <script class="org.biouno.unochoice.model.GroovyScript">
+            <secureScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>def options = [&apos;DEV&apos;, &apos;TAG&apos;]
+def selected = &apos;DEV&apos;
+return options.collect { item -&gt; item == selected ? item + &apos;:selected&apos; : item }</script>
+              <sandbox>true</sandbox>
+            </secureScript>
+            <secureFallbackScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>return [&apos;DEV&apos;, &apos;TAG&apos;]</script>
+              <sandbox>true</sandbox>
+            </secureFallbackScript>
+          </script>
+          <choiceType>PT_SINGLE_SELECT</choiceType>
+          <filterable>false</filterable>
+          <filterLength>1</filterLength>
+        </org.biouno.unochoice.ChoiceParameter>
+        <org.biouno.unochoice.CascadeChoiceParameter plugin="uno-choice@2.8.11">
+          <name>ARTIFACT</name>
+          <description></description>
+          <randomName>choice-parameter-6558655563114</randomName>
+          <visibleItemCount>0</visibleItemCount>
+          <script class="org.biouno.unochoice.model.GroovyScript">
+            <secureScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>def v0 = getBinding().hasVariable(&apos;MODE&apos;) ? (this.&apos;MODE&apos;?.toString() ?: &apos;&apos;) : &apos;&apos;
+def options = [&apos;dev-a&apos;, &apos;dev-b&apos;]
+def selected = &apos;&apos;
+if (v0 == &apos;TAG&apos;) { options = [&apos;tag-a&apos;, &apos;tag-b&apos;] }
+return options.collect { item -&gt; item == selected ? item + &apos;:selected&apos; : item }</script>
+              <sandbox>true</sandbox>
+            </secureScript>
+            <secureFallbackScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>return [&apos;dev-a&apos;, &apos;dev-b&apos;]</script>
+              <sandbox>true</sandbox>
+            </secureFallbackScript>
+          </script>
+          <parameters class="linked-hash-map"/>
+          <referencedParameters>MODE</referencedParameters>
+          <choiceType>PT_SINGLE_SELECT</choiceType>
+          <filterable>false</filterable>
+          <filterLength>1</filterLength>
+        </org.biouno.unochoice.CascadeChoiceParameter>
+        <org.biouno.unochoice.ChoiceParameter plugin="uno-choice@2.8.11">
+          <name>FALLBACK</name>
+          <description></description>
+          <randomName>choice-parameter-8469048860051959</randomName>
+          <visibleItemCount>0</visibleItemCount>
+          <script class="org.biouno.unochoice.model.GroovyScript">
+            <secureScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>throw new Exception(&apos;fallback check&apos;)</script>
+              <sandbox>true</sandbox>
+            </secureScript>
+            <secureFallbackScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>return [&apos;safe-value&apos;]</script>
+              <sandbox>true</sandbox>
+            </secureFallbackScript>
+          </script>
+          <choiceType>PT_SINGLE_SELECT</choiceType>
+          <filterable>false</filterable>
+          <filterLength>1</filterLength>
+        </org.biouno.unochoice.ChoiceParameter>
+        <net.uaznia.lukanus.hudson.plugins.gitparameter.GitParameterDefinition plugin="git-parameter@462.463.v496a_59f698e5">
+          <name>REPO_TAG</name>
+          <description></description>
+          <type>PT_TAG</type>
+          <branch></branch>
+          <tagFilter>*</tagFilter>
+          <branchFilter>.*</branchFilter>
+          <sortMode>DESCENDING_SMART</sortMode>
+          <defaultValue></defaultValue>
+          <selectedValue>DEFAULT</selectedValue>
+          <useRepository>.*demo[.]git</useRepository>
+          <quickFilterEnabled>true</quickFilterEnabled>
+          <listSize>10</listSize>
+          <requiredParameter>false</requiredParameter>
+        </net.uaznia.lukanus.hudson.plugins.gitparameter.GitParameterDefinition>
+        <com.cloudbees.plugins.credentials.CredentialsParameterDefinition plugin="credentials@1525.va_cb_e1fa_4cc2a_">
+          <name>KEY</name>
+          <description></description>
+          <defaultValue></defaultValue>
+          <credentialType>com.cloudbees.plugins.credentials.common.StandardCredentials</credentialType>
+          <required>false</required>
+        </com.cloudbees.plugins.credentials.CredentialsParameterDefinition>
+        <io.jenkins.plugins.editable__choice.EditableChoiceParameterDefinition plugin="editable-choice@78.v6e8311af39fb">
+          <name>TARGET</name>
+          <description></description>
+          <choices>
+            <string>alpha</string>
+            <string>beta</string>
+          </choices>
+          <defaultValue>beta</defaultValue>
+          <restrict>false</restrict>
+        </io.jenkins.plugins.editable__choice.EditableChoiceParameterDefinition>
+        <hudson.plugins.validating__string__parameter.ValidatingStringParameterDefinition plugin="validating-string-parameter@345.v0f4330488a_f6">
+          <name>VERSION</name>
+          <description></description>
+          <defaultValue>v1.2</defaultValue>
+          <regex>v\d+[.]\d+</regex>
+          <failedValidationMessage>Invalid value</failedValidationMessage>
+        </hudson.plugins.validating__string__parameter.ValidatingStringParameterDefinition>
+        <hudson.model.FileParameterDefinition>
+          <name>UPLOAD</name>
+          <description></description>
+        </hudson.model.FileParameterDefinition>
+        <hudson.model.TextParameterDefinition>
+          <name>NOTES</name>
+          <description></description>
+          <defaultValue></defaultValue>
+          <trim>false</trim>
+        </hudson.model.TextParameterDefinition>
+        <hudson.model.BooleanParameterDefinition>
+          <name>DRY_RUN</name>
+          <description></description>
+          <defaultValue>false</defaultValue>
+        </hudson.model.BooleanParameterDefinition>
+        <hudson.model.PasswordParameterDefinition>
+          <name>PASSWORD</name>
+          <description></description>
+        </hudson.model.PasswordParameterDefinition>
+      </parameterDefinitions>
+    </hudson.model.ParametersDefinitionProperty>
+  </properties>
+  <scm class="hudson.plugins.git.GitSCM" plugin="git@5.11.1">
+    <configVersion>2</configVersion>
+    <userRemoteConfigs>
+      <hudson.plugins.git.UserRemoteConfig>
+        <url>git://127.0.0.1/demo.git</url>
+      </hudson.plugins.git.UserRemoteConfig>
+    </userRemoteConfigs>
+    <branches>
+      <hudson.plugins.git.BranchSpec>
+        <name>*/main</name>
+      </hudson.plugins.git.BranchSpec>
+    </branches>
+    <doGenerateSubmoduleConfigurations>false</doGenerateSubmoduleConfigurations>
+    <extensions/>
+  </scm>
+  <canRoam>false</canRoam>
+  <disabled>true</disabled>
+  <blockBuildWhenDownstreamBuilding>false</blockBuildWhenDownstreamBuilding>
+  <blockBuildWhenUpstreamBuilding>false</blockBuildWhenUpstreamBuilding>
+  <triggers/>
+  <concurrentBuild>false</concurrentBuild>
+  <builders/>
+  <publishers/>
+  <buildWrappers/>
+</project>

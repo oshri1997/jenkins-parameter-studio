@@ -1,0 +1,123 @@
+<?xml version="1.1" encoding="UTF-8"?>
+<flow-definition plugin="workflow-job@1624.ve973eb_34e031">
+  <actions/>
+  <keepDependencies>false</keepDependencies>
+  <properties>
+    <hudson.model.ParametersDefinitionProperty>
+      <parameterDefinitions>
+        <hudson.model.ChoiceParameterDefinition>
+          <name>BUILD_TYPE</name>
+          <description>Choose the source for this build.</description>
+          <choices class="java.util.Arrays$ArrayList">
+            <a class="string-array">
+              <string>DEV</string>
+              <string>TAG</string>
+              <string>BRANCH</string>
+            </a>
+          </choices>
+        </hudson.model.ChoiceParameterDefinition>
+        <org.biouno.unochoice.DynamicReferenceParameter plugin="uno-choice@2.8.11">
+          <name>DEV_SERVER</name>
+          <description>Development server hostname or address.</description>
+          <randomName>choice-parameter-6709140640717166</randomName>
+          <visibleItemCount>0</visibleItemCount>
+          <script class="org.biouno.unochoice.model.GroovyScript">
+            <secureScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>def v0 = getBinding().hasVariable(&apos;BUILD_TYPE&apos;) ? (this.&apos;BUILD_TYPE&apos;?.toString() ?: &apos;&apos;) : &apos;&apos;
+def visible = false
+def value = &apos;&apos;
+def info = &apos;&apos;
+if (v0 == &apos;DEV&apos;) { visible = true }
+return visible ? &apos;&lt;input name=\&apos;value\&apos; class=\&apos;jenkins-input\&apos; type=\&apos;text\&apos; value=\&apos;&apos; + value + &apos;\&apos;&gt;&apos; + info : &apos;&apos;</script>
+              <sandbox>true</sandbox>
+            </secureScript>
+            <secureFallbackScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>return &apos;&apos;</script>
+              <sandbox>true</sandbox>
+            </secureFallbackScript>
+          </script>
+          <projectNameCache>parameter-demo</projectNameCache>
+          <projectFullNameCache>studio-lab/releases/parameter-demo</projectFullNameCache>
+          <parameters class="linked-hash-map">
+            <entry>
+              <string>BUILD_TYPE</string>
+              <string>TAG</string>
+            </entry>
+          </parameters>
+          <referencedParameters>BUILD_TYPE</referencedParameters>
+          <choiceType>ET_FORMATTED_HTML</choiceType>
+          <omitValueField>true</omitValueField>
+        </org.biouno.unochoice.DynamicReferenceParameter>
+        <org.biouno.unochoice.DynamicReferenceParameter plugin="uno-choice@2.8.11">
+          <name>GIT_TAG</name>
+          <description>Git tag to build, for example v1.2.</description>
+          <randomName>choice-parameter-2680100429784895</randomName>
+          <visibleItemCount>0</visibleItemCount>
+          <script class="org.biouno.unochoice.model.GroovyScript">
+            <secureScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>def v0 = getBinding().hasVariable(&apos;BUILD_TYPE&apos;) ? (this.&apos;BUILD_TYPE&apos;?.toString() ?: &apos;&apos;) : &apos;&apos;
+def visible = false
+def value = &apos;&apos;
+def info = &apos;&apos;
+if (v0 == &apos;TAG&apos;) { visible = true }
+return visible ? &apos;&lt;input name=\&apos;value\&apos; class=\&apos;jenkins-input\&apos; type=\&apos;text\&apos; value=\&apos;&apos; + value + &apos;\&apos;&gt;&apos; + info : &apos;&apos;</script>
+              <sandbox>true</sandbox>
+            </secureScript>
+            <secureFallbackScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>return &apos;&apos;</script>
+              <sandbox>true</sandbox>
+            </secureFallbackScript>
+          </script>
+          <projectNameCache>parameter-demo</projectNameCache>
+          <projectFullNameCache>studio-lab/releases/parameter-demo</projectFullNameCache>
+          <parameters class="linked-hash-map">
+            <entry>
+              <string>BUILD_TYPE</string>
+              <string>TAG</string>
+            </entry>
+          </parameters>
+          <referencedParameters>BUILD_TYPE</referencedParameters>
+          <choiceType>ET_FORMATTED_HTML</choiceType>
+          <omitValueField>true</omitValueField>
+        </org.biouno.unochoice.DynamicReferenceParameter>
+        <org.biouno.unochoice.DynamicReferenceParameter plugin="uno-choice@2.8.11">
+          <name>GIT_BRANCH</name>
+          <description>Git branch to build, for example main.</description>
+          <randomName>choice-parameter-9152215450842733</randomName>
+          <visibleItemCount>0</visibleItemCount>
+          <script class="org.biouno.unochoice.model.GroovyScript">
+            <secureScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>def v0 = getBinding().hasVariable(&apos;BUILD_TYPE&apos;) ? (this.&apos;BUILD_TYPE&apos;?.toString() ?: &apos;&apos;) : &apos;&apos;
+def visible = false
+def value = &apos;&apos;
+def info = &apos;&apos;
+if (v0 == &apos;BRANCH&apos;) { visible = true }
+return visible ? &apos;&lt;input name=\&apos;value\&apos; class=\&apos;jenkins-input\&apos; type=\&apos;text\&apos; value=\&apos;&apos; + value + &apos;\&apos;&gt;&apos; + info : &apos;&apos;</script>
+              <sandbox>true</sandbox>
+            </secureScript>
+            <secureFallbackScript plugin="script-security@1436.1438.v3dc5ef7d16f2">
+              <script>return &apos;&apos;</script>
+              <sandbox>true</sandbox>
+            </secureFallbackScript>
+          </script>
+          <projectNameCache>parameter-demo</projectNameCache>
+          <projectFullNameCache>studio-lab/releases/parameter-demo</projectFullNameCache>
+          <parameters class="linked-hash-map">
+            <entry>
+              <string>BUILD_TYPE</string>
+              <string>TAG</string>
+            </entry>
+          </parameters>
+          <referencedParameters>BUILD_TYPE</referencedParameters>
+          <choiceType>ET_FORMATTED_HTML</choiceType>
+          <omitValueField>true</omitValueField>
+        </org.biouno.unochoice.DynamicReferenceParameter>
+      </parameterDefinitions>
+    </hudson.model.ParametersDefinitionProperty>
+  </properties>
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition" plugin="workflow-cps@4407.v05c0cb_8fb_827">
+    <script>echo &apos;Parameter job&apos;</script>
+    <sandbox>true</sandbox>
+  </definition>
+  <disabled>true</disabled>
+</flow-definition>

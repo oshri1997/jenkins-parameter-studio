@@ -1,0 +1,13 @@
+workflow-aggregator
+cloudbees-folder
+uno-choice
+git
+git-parameter
+credentials
+validating-string-parameter
+editable-choice
+file-parameters
+extensible-choice-parameter
+multiselect-parameter
+parameter-separator
+list-git-branches-parameter
