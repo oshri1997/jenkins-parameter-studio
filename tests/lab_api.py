@@ -37,7 +37,7 @@ def run():
         assert 'token' not in api('/profiles')[0]
         plugins = jen('GET', '/pluginManager/api/json', params={'tree': 'plugins[shortName,version,active,enabled]'}).json()['plugins']
         plugin_set = {p['shortName'] for p in plugins if p['active'] and p['enabled']}
-        required = set((ROOT / 'lab' / 'plugins.txt').read_text().split()) | {'script-security'}
+        required = set((ROOT / 'tests' / 'lab' / 'plugins.txt').read_text().split()) | {'script-security'}
         assert required <= plugin_set, required - plugin_set
         assert all(p['active'] and p['enabled'] for p in plugins), [p['shortName'] for p in plugins if not p['active'] or not p['enabled']]
         (FIXTURES / 'jenkins-installed-plugins.json').write_text(json.dumps({'jenkins': version, 'plugins': sorted(plugins, key=lambda p: p['shortName'])}, indent=2) + '\n')

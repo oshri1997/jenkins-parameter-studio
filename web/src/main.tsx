@@ -95,7 +95,9 @@ function App() {
     setModal('conditions');
   }
   const loadProfiles = async () => {
-    setProfiles(await api<Profile[]>('/profiles'));
+    const available = await api<Profile[]>('/profiles');
+    setProfiles(available);
+    setProfile((current) => available.some((p) => p.id === current) ? current : available[0]?.id ?? 0);
   };
 
   useEffect(() => {
@@ -321,7 +323,7 @@ function App() {
           >
             <ArrowDownToLine size={16} /> Export
           </button>
-          <button className="button primary" onClick={() => setModal('create')}>
+          <button className="button primary" onClick={() => setModal(profiles.length ? 'create' : 'connections')}>
             <Plus size={17} /> Create job
           </button>
         </div>
@@ -365,7 +367,7 @@ function App() {
           <button className="button secondary" onClick={() => file.current?.click()}>
             <Upload size={15} /> Import file
           </button>
-          <button className="button secondary" onClick={() => setModal('update')}>
+          <button className="button secondary" onClick={() => setModal(profiles.length ? 'update' : 'connections')}>
             <CloudUpload size={16} /> Update job
           </button>
           <button className="button preview-button" onClick={() => setModal('preview')}>
@@ -410,7 +412,7 @@ function App() {
         </div>
       )}
       <div className="workbench">
-        <Library add={add} profile={profile} path={job.path} />
+        <Library add={add} profile={profiles.length ? profile : undefined} path={job.path} />
         <Canvas
           removeField={removeField}
           sourceId={sourceId}

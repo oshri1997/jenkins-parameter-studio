@@ -1,107 +1,116 @@
-<div dir="rtl" lang="he">
-
 # Jenkins Parameter Studio
 
-כלי מקומי לבנייה ולעריכה של טופסי הפרמטרים של Jenkins. גררו שדות לקנבס, הגדירו תנאים בין פרמטרים ובדקו את הטופס בתצוגה מקדימה לפני היצירה או העדכון של ג׳וב. סביבת העבודה, פרופילי החיבור והגיבויים נשמרים ב־SQLite.
+Build parameter forms for an existing Jenkins server. Drag fields onto the canvas, connect dependent parameters, and preview the values users will submit. Studio shows an XML diff before updating a job and preserves its Pipeline definition.
 
-## הפעלה מהירה עם Docker Hub
+## Quick start
+
+Run Studio on a machine with Docker. The application starts one container and connects to your Jenkins server through a profile you configure in the UI.
 
 ```sh
-docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.1
+docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.2
 ```
 
-פתחו את [Studio](http://localhost:8085) והגדירו שרת Jenkins ב־Connections. כדי להתחבר מהמכולה לשירות במחשב עם Docker Desktop השתמשו ב־`host.docker.internal`. להפעלה עם Jenkins Lab השתמשו ב־Compose לפי ההוראות בהמשך. השירות מיועד לשימוש מקומי של משתמש יחיד. אל תחשפו את הפורט לרשת. קובץ SQLite מכיל פרטי חיבור וגיבויי תצורה ויש להגביל אליו גישה.
+Open [Jenkins Parameter Studio](http://localhost:8085). You can design and export forms before connecting a server.
 
-## הפעלת Studio ו־Jenkins Lab ב־Windows
+## Build from source
 
-הפעילו את הפקודות מתוך תיקיית הפרויקט כשמנוע Docker Desktop פועל.
+From the project root, run these commands with Docker Compose.
 
-```powershell
-& ./scripts/setup.ps1
+```sh
 docker compose up -d --build
 docker compose ps
 ```
 
-- [Jenkins Parameter Studio](http://localhost:8085)
-- [Jenkins Lab](http://localhost:8080)
-- [ג׳וב הדוגמה](http://localhost:8080/job/studio-lab/job/releases/job/parameter-demo/)
+The first build downloads the base images and application dependencies. The built image includes all UI assets and fonts. To start from a local build offline, run `docker compose up -d --no-build --pull never`. To stop Studio and retain its data, run `docker compose stop`.
 
-הסקריפט בוחר פורטים פנויים ושומר אותם ב־`.env` בהרצה הראשונה. בדקו את `STUDIO_PORT` ואת `JENKINS_PORT` בקובץ אם הכתובות שונות. התחברו ל־Jenkins עם המשתמש `studio` והסיסמה `LAB_PASSWORD` מתוך `.env`. פרופיל **Jenkins Lab** מוגדר אוטומטית. פרופילים נוספים שומרים API tokens ב־SQLite בצד השרת.
+Compose uses port `8085` by default. Set `STUDIO_PORT` in a local `.env` file to use another port. For an internal registry, set `NODE_IMAGE` and `PYTHON_IMAGE` to compatible base images.
 
-הבנייה הראשונה מורידה את תמונות הבסיס, חבילות היישום ותוספי Jenkins. לאחריה אפשר להפעיל את התמונות המקומיות עם `docker compose up -d --no-build --pull never`. נכסי הממשק, הגופנים, התוספים והתלויות מגיעים מהתמונות. שמירת Studio ושמירת Jenkins נמצאות ב־volumes נפרדים. אפשר להגדיר ב־`.env` את `JENKINS_IMAGE`, `NODE_IMAGE` ואת `PYTHON_IMAGE` ככתובות תמונות בסיס תואמות ב־registry פנימי. [תיעוד תמונת Jenkins הרשמית](https://github.com/jenkinsci/docker)
+Studio stores the workspace, connection profiles, and XML backups in SQLite under `/data`. Keep the service bound to loopback for single-user use. Restrict access to the volume because it contains Jenkins API tokens and configuration backups.
 
-לעצירה עם שמירת הנתונים השתמשו ב־`docker compose stop`. אם פורט ששמור ב־`.env` נתפס לאחר ההתקנה, עדכנו את מספר הפורט בקובץ והפעילו שוב את Compose.
+## Connect to Jenkins
 
-## עבודה בעורך
+1. Open **Connections**. Select **Add profile** if the form is closed.
+2. Enter a profile name, your Jenkins base URL, username, and Jenkins API token. Include the context path if your server uses one, such as `https://ci.example.com/jenkins`.
+3. Select **Save profile**, then **Test connection**. Check the authenticated username and installed plugins.
+4. Browse the folders available to your account. Jenkins checks your permissions when you create or update a job.
 
-1. הוסיפו שדות מהספרייה והזיזו אותם בקנבס או בכפתורי החצים. אפשר לשייך שדות לקבוצות, לשכפל, למחוק ולראות את התלויות.
-2. בחרו שדה ופתחו **Conditions**. כל כלל משלב השוואות ב־AND או OR. **Jenkins form** מציין כלל שמתורגם ל־Groovy ב־sandbox. **Simulation only** מציין פעולה הזמינה ב־Preview.
-3. פתחו **Preview** כדי לשנות קלט, לבדוק את הערכים ולהריץ ולידציה. פרמטרי Git ו־Credentials ותסריטי Groovy מיובאים מקבלים את הערכים החיים שלהם בטופס Jenkins.
-4. **Create job** יוצר ג׳וב במצב מושבת (Disabled). אפשר לבחור Freestyle או Pipeline ולהשתמש בג׳וב קיים כתבנית. ב־**Update job** סוקרים את השינויים ב־XML ומאשרים את העדכון. Studio שומר גיבוי לפני הכתיבה. תפריט הגיבויים באותו אשף מאפשר להחזיר `config.xml` שלם, וגם פעולת השחזור שומרת עותק של המצב הקודם.
-5. **Import file** מקבל XML של ג׳וב, מקטע פרמטרים או JSON של Studio. **Connections** מאפשר לבדוק פרופיל ולייבא מתיקיות Jenkins. XML של פרמטרים מיובאים נשמר עבור ייצוא חוזר. סקריפט Groovy מיובא מוצג כקוד. את הכללים החזותיים שומרים בקובץ JSON של Studio.
-6. **Export** כולל `config.xml`, מקטע פרמטרים, JSON, פקודות CLI ו־REST, ו־Job DSL עבור String, Multi-line String, Boolean ו־Choice. הפקודות מיועדות למעטפת תואמת POSIX ומשתמשות בקובצי אימות מקומיים. קובץ `jenkins-auth.txt` עבור CLI מכיל `username:token` וקובץ `jenkins.netrc` עבור curl מכיל `machine`, `login` ו־`password` (ה־API token).
+The server URL must be reachable from the Studio container. On Docker Desktop, use `host.docker.internal` to reach a service on the host machine.
 
-בעדכון, Studio מחליף את מקטע הפרמטרים מתוך ה־XML הנוכחי ושומר את הגדרת ה־Pipeline. כשמזוהה הגדרת פרמטרים ב־Pipeline inline או הפניה ל־Jenkinsfile ב־SCM, האשף מתריע ש־Jenkinsfile עלול לדרוס את השינוי בהרצה הבאה. Git Parameter משתמש ב־SCM שהוגדר בג׳וב או בתבנית שלו. [תיעוד Git Parameter](https://plugins.jenkins.io/git-parameter/)
+### Use folder credentials
 
-## עבודה בקנבס
+Add **Credentials**, **List Git Branches**, or a **Git Parameter** with a checkout URL. In the job wizard, choose the connection, enter the full job path, and select **Load folder IDs**. Choose an ID from the destination folder or a parent folder. If listing is restricted, enter the ID manually.
 
-- לחצו על הפח בקצה כרטיס הפרמטר למחיקה. לחצו על Undo deletion לפני העריכה הבאה כדי לשחזר אותו.
-- גררו את סמל הקישור מפרמטר המקור לשדה התלוי. בדקו את התנאי ב־Preview לפני יצירת הג׳וב.
-- תחת Git Parameter אפשר לבחור שמות קצרים, סינון ומיון. כשמציגים Branch ו־Tag יחד בשמות קצרים, זיהוי תג מבוסס על תבנית שם כמו `v1.2`. התאימו את התבנית לשמות במאגר לפני הגדרת התנאי. אם השמות חופפים, השתמשו בבחירה נפרדת לסוג ההפניה.
-- הפעילו Enable search in Jenkins כדי להוסיף חיפוש בטופס הבנייה. חיפוש ב־Choice משתמש בתוסף Active Choices. בדקו את התאימות לשרת בשלב Review job.
-- בחרו Dark, Light או System בסרגל העליון. הבחירה נשמרת בדפדפן.
+The wizard selection applies to the current operation. Jenkins checks the credential type, domain, and permissions when the job uses the credential. A **Credentials** parameter lets the person starting a build change its default selection.
 
-[העורך במצב כהה](screenshots/10-dark-editor.png) · [חיפוש בטופס Jenkins](screenshots/11-jenkins-filters.png)
+### Export a plugin inventory
 
-## הגדרות נוספות בספרייה
+Under **Connections**, choose a profile, select **Test connection**, then **Export all plugins**. The file `jenkins-plugins.json` includes the ID, version, and active and enabled flags for every plugin, even when a search filter is applied. Your account needs permission to read the plugin inventory.
 
-גררו סוג לקנבס וערכו אותו ב־Properties. [צילום העורך](screenshots/12-extra-editor.png) · [טופס הבנייה](screenshots/13-extra-jenkins.png)
+## Design a form
 
-- **Parameter Separator** מוסיף כותרת וקו בטופס Jenkins עצמו. גררו אותו לפני השדה הראשון במקטע.
-- **Extensible Choice** מאפשר רשימה מקומית או שם של רשימה גלובלית שהוגדרה בשרת. אפשר לאפשר הקלדה חופשית. מקורות אחרים מיובאים כ־XML.
-- **Multiselect Parameter** מציג בחירות תלויות. כל עמודה היא רמה עם כותרת ושם משתנה. כל שורה היא צירוף מותר. Add path מוסיף צירוף ו־Add level מוסיף רמה. עצים עם תוויות נפרדות לערכים או עומק משתנה נשמרים כ־XML.
-- **List Git Branches** קורא מהכתובת של המאגר בלי לשנות את הגדרות ה־SCM. הזינו Remote URL ובמידת הצורך מזהה Credentials. ברירת המחדל מקצרת שמות ענפים.
-- **Run Parameter** מובנה ב־Jenkins. הגדירו ב־Source job נתיב מלא כגון `studio-lab/releases/parameter-demo`. את רשימת הבניות בפועל טוען Jenkins.
+1. Drag a parameter from the library onto the canvas and edit its settings under **Properties**.
+2. Drag the link icon from a source field to its dependent field. Open **Conditions** to combine comparisons with **AND** or **OR**.
+3. Check the rule label. **Jenkins form** identifies rules that Studio translates into sandboxed Groovy. **Simulation only** identifies behavior available in the preview.
+4. Open **Preview** to change inputs, check validation, reset the form, and inspect the submission payload. Jenkins resolves live Git references, credentials, and imported Groovy scripts on the build form.
+5. Select **Create job**, choose Freestyle or Pipeline, and optionally select a template. Check the destination folder and plugin requirements under **Review job**. New jobs start disabled.
 
-## ייצוא רשימת תוספים
+For example, add a **Choice** named `BUILD_TYPE` with the options `DEV`, `TAG`, and `BRANCH`. Add a **String** named `GIT_TAG`. Drag the link icon from `BUILD_TYPE` to `GIT_TAG` and choose **Show field** when `BUILD_TYPE` equals `TAG`. Test each option in **Preview**. On some Jenkins forms a hidden input keeps its label and submits an empty string.
 
-בחרו ב־Connections את פרופיל השרת הרצוי, לחצו על **Test connection** ואז על **Export all plugins**. הקובץ `jenkins-plugins.json` מכיל רק מזהי תוספים, גרסאות ודגלי active ו־enabled, גם כאשר החיפוש מסנן את התצוגה. נדרשת הרשאה לקרוא את רשימת התוספים בשרת.
+### Canvas controls
 
-## בחירת פרטי גישה לפי תיקייה
+- Drag the grip or use the arrows to reorder fields. Group or duplicate fields and inspect their relationships under **Dependencies**.
+- Click the trash icon on a card to remove a field. Select **Undo deletion** before your next edit to restore it.
+- Choose **Dark**, **Light**, or **System** in the toolbar. The browser remembers your preference.
 
-הוסיפו Credentials, List Git Branches או Git Parameter עם כתובת checkout. באשף בחרו שרת, מלאו את נתיב הג׳וב ולחצו **Load folder IDs**. בחרו מזהה מהתיקייה או מתיקיית אב. הבחירה באשף חלה על הפעולה הנוכחית. עדכון פרמטרים אינו משנה את ה־SCM. ניתן להקליד מזהה ידנית כשהרשאות Jenkins מונעות קריאת רשימות.
+[Dark mode editor](screenshots/10-dark-editor.png) · [Search filters in Jenkins](screenshots/11-jenkins-filters.png)
 
-רשימת המזהים משקפת הרשאות צפייה של החיבור. Jenkins בודק את סוג הסוד, הדומיין והרשאות השימוש בפועל. פרמטר Credentials נותן למשתמש אפשרות לשנות בחירה בזמן הבנייה. בחירת מזהה לבדה אינה מבצעת קריאה ל־Artifactory.
+### Git references and search
 
-## פרסום גרסה באמצעות תגית Git
+**Git Parameter** uses the source control configuration of the job or its template. Choose how to display branch names, filter references, and sort results. When branches and tags share a list of short names, Studio uses a naming pattern to identify tags such as `v1.2`. Adjust the pattern before creating conditions. If names overlap, add a separate selector for the reference type. See the [Git Parameter plugin documentation](https://plugins.jenkins.io/git-parameter/).
 
-GitHub Actions בונה ומריץ בדיקת הפעלה ל־Studio בעדכונים לענף `main` ובבקשות מיזוג. פרסום ל־Docker Hub מתבצע רק מתגית Git תקינה כשם תגית Docker. הגדירו ב־Actions את הסוד `DOCKERHUB_TOKEN` עם הרשאת כתיבה ליעד. לדוגמה, לפרסום גרסה חדשה מתוך גרסה שנבדקה הריצו את הפקודות הבאות.
+Select **Enable search in Jenkins** to add a search box to the build form. Searchable **Choice** fields use the Active Choices plugin.
+
+### Additional parameter types
+
+| Parameter | Configuration |
+| --- | --- |
+| **Parameter Separator** | Place it above the first field in a section. Set a heading and divider style for the Jenkins form. |
+| **Extensible Choice** | Enter local choices or name a global Jenkins list. You can allow custom values. Other providers are imported as XML. |
+| **Multiselect Parameter** | Each column defines a dropdown with a label and variable name. Each row defines an allowed combination. **Add path** adds a combination and **Add level** adds a dropdown. Studio preserves trees with distinct value labels or uneven depth as XML. |
+| **List Git Branches** | Enter the remote URL and an optional credential ID. The plugin lists references independently of the job checkout. Branch names are shortened by default. |
+| **Run Parameter** | Enter the full path of the source job, such as `team/releases/build`. Jenkins loads the available builds. |
+
+[Parameter editor](screenshots/12-extra-editor.png) · [Jenkins build form](screenshots/13-extra-jenkins.png)
+
+## Import, update, and restore jobs
+
+- Use **Connections** to import a job from a nested folder. **Import file** accepts job XML, a parameter fragment, or Studio JSON.
+- Under **Update job**, review the XML diff and confirm the change. Studio backs up the current configuration and replaces the parameter section. A Pipeline or Jenkinsfile that declares parameters may overwrite the changes on its next run.
+- To roll back, choose a backup in the update wizard. Studio saves the current configuration before restoring the complete `config.xml`.
+
+## Export a configuration
+
+**Export** provides a full `config.xml`, a parameter fragment, Studio JSON, CLI and REST commands, and Job DSL for String, Multi-line String, Boolean, and Choice parameters. Save the Studio JSON to retain visual rules. Studio preserves imported XML for export and displays imported Groovy scripts as code.
+
+The generated commands use a POSIX-compatible shell and local authentication files. For the Jenkins CLI, put `username:token` in `jenkins-auth.txt`. For curl, create `jenkins.netrc` with `machine`, `login`, and `password` entries. Use the API token as the password.
+
+## Publish a release
+
+GitHub Actions builds and smoke-tests Studio on pushes to `main` and pull requests targeting `main`. Pushing a Git tag publishes the Linux AMD64 Studio image to Docker Hub with the exact same tag. Choose a valid Docker tag and configure the `DOCKERHUB_TOKEN` repository secret with write access to the target repository.
+
+For example, to release a tested commit as `v1.0.3`, run the following commands.
 
 ```sh
-git tag v1.0.2
-git push origin v1.0.2
+git tag v1.0.3
+git push origin v1.0.3
 ```
 
-התוצאה היא `oshri1997/jenkins-parameter-studio:v1.0.2` עבור Linux AMD64. אין שינוי אוטומטי ל־latest. ה־Lab נשאר רכיב מקומי של Compose.
+The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.3`. Use an explicit version when pulling an image.
 
-## הרצת הבדיקות המקומיות
+## Verify a local installation
 
-נדרשים Chrome מקומי, Node.js ו־Python עם התלויות שב־`requirements.txt`.
-
-```powershell
-python -m pip install -r requirements.txt
-Set-Location web
-npm.cmd ci
-npm.cmd run build
-node lab-browser.mjs
-Set-Location ..
-python tests/lab_api.py
-Set-Location web
-node lab-browser.mjs --plugins
+```sh
+curl -fsS http://localhost:8085/api/health
 ```
 
-בדיקת הדפדפן יוצרת את ג׳וב הדוגמה דרך האשף כשהוא חסר. היא מאפשרת זמנית את הג׳וב לצורך הבדיקה, שולחת בניית TAG ומכבה אותו בסיום. בדיקת ה־API משתמשת בג׳ובים ייעודיים תחת `studio-lab/releases` ומייצאת fixtures ישירות מה־Jenkins הפעיל.
-
-התוצאות, התנהגות השדות המוסתרים וקישורים לכל הצילומים מופיעים ב־[דוח הבדיקות](TEST-RESULTS.md).
-
-</div>
+A healthy instance returns `{"status":"ok"}`. Open the editor and verify that you can add a field, preview the form, and export JSON. The repository's Jenkins integration tests create and modify jobs and require a dedicated test environment. See the [integration test report in Hebrew](TEST-RESULTS.md) for earlier results and screenshots.

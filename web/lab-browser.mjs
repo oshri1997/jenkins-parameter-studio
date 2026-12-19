@@ -64,6 +64,7 @@ try {
   await page.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByRole('button', { name: 'Create job', exact: true }).click();
   const existing = await request(`${job}/config.xml`);
+  await page.getByPlaceholder('team/releases/build').fill('studio-lab/releases/parameter-demo');
   if (existing.status === 200) await page.getByPlaceholder('team/releases/build').fill('studio-lab/releases/parameter-demo-review');
   await page.getByRole('button', { name: 'Review job' }).click();
   await page.getByRole('button', { name: 'Create disabled job' }).waitFor();

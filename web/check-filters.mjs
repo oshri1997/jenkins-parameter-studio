@@ -37,7 +37,8 @@ try {
   await btn('New design').click();
   await btn('Start empty').click();
   await btn('Git Parameter').click();
-  await btn('Use Lab repository').click();
+  await page.getByPlaceholder('https://git.example.com/team/repo.git').fill('git://127.0.0.1/demo.git');
+  await page.getByLabel('Git selector').selectOption('PT_BRANCH_TAG');
   await page.getByLabel('Parameter name').fill('GIT_REF');
   await btn('String').click();
   await page.getByLabel('Parameter name').fill('BRANCH_NOTE');

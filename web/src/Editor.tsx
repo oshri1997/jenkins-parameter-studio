@@ -45,7 +45,7 @@ export function Library({
   path,
 }: {
   add: (kind: Kind, group?: string, before?: string, plugin?: ServerType) => void;
-  profile: number;
+  profile?: number;
   path: string;
 }) {
   const [types, setTypes] = useState<ServerType[]>([]);
@@ -53,6 +53,10 @@ export function Library({
   useEffect(() => {
     let active = true;
     setTypes([]);
+    if (profile === undefined) {
+      setStatus('Connect to Jenkins to discover installed parameter types');
+      return;
+    }
     setStatus('Reading Jenkins parameter menu…');
     api<ServerType[]>('/jenkins/types?profile=' + profile + '&path=' + encodeURIComponent(path))
       .then((data) => {
@@ -973,18 +977,6 @@ export function Inspector({
                     onChange={(e) => update({ gitUrl: e.target.value, repository: '' })}
                   />
                 </Field>
-                <button
-                  className="text-button"
-                  onClick={() =>
-                    update({
-                      gitUrl: 'git://127.0.0.1/demo.git',
-                      gitType: 'PT_BRANCH_TAG',
-                      repository: '',
-                    })
-                  }
-                >
-                  Use Lab repository
-                </button>
                 {p.type === 'List Git Branches' && (
                   <Field label="Initial selection">
                     <select

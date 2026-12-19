@@ -273,8 +273,7 @@ export function Preview({ workspace }: { workspace: Workspace }) {
             </>
           )}
           <p>
-            In Jenkins Lab, conditional text fields keep their labels and submit an empty string when
-            hidden. Custom Groovy, SCM and credential options are resolved by Jenkins.
+            Depending on the Jenkins configuration, hidden text fields may keep their labels and submit an empty string. Custom Groovy, SCM and credential options are resolved by Jenkins.
           </p>
           {result && (
             <span className="badge green-badge">
@@ -405,7 +404,7 @@ export function Connections({
   importJob: (workspace: Workspace, path: string, alerts: string[]) => void;
   close: () => void;
 }) {
-  const [newProfile, setNewProfile] = useState(false),
+  const [newProfile, setNewProfile] = useState(profiles.length === 0),
     [messages, setMessages] = useState<string[]>([]),
     [state, setState] = useState<Inventory>(),
     [testing, setTesting] = useState(false);
@@ -637,13 +636,7 @@ export function Wizard({
 }) {
   const checkout = workspace.parameters.find((p) => p.type === 'Git Parameter' && p.gitUrl);
   const [profile, setProfile] = useState(selected),
-    [path, setPath] = useState(
-      mode === 'update'
-        ? importedPath
-        : workspace.title === 'Release build'
-          ? 'studio-lab/releases/parameter-demo'
-          : '',
-    ),
+    [path, setPath] = useState(mode === 'update' ? importedPath : ''),
     [kind, setKind] = useState(checkout ? 'Freestyle' : 'Pipeline');
   const [template, setTemplate] = useState(''),
     [folders, setFolders] = useState(true),

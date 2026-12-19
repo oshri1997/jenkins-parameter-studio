@@ -57,7 +57,8 @@ try {
   await btn('Run Parameter').click();
   await page.getByLabel('Source job').fill('studio-lab/releases/parameter-demo');
   await btn('List Git Branches').click();
-  await btn('Use Lab repository').click();
+  await page.getByPlaceholder('https://git.example.com/team/repo.git').fill('git://127.0.0.1/demo.git');
+  await page.getByLabel('Git selector').selectOption('PT_BRANCH_TAG');
   await btn('Multiselect Parameter').click();
   await page.getByLabel('Path 2 level 2').fill('North');
   await page.screenshot({ path: '../screenshots/12-extra-editor.png' });

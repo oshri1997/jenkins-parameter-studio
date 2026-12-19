@@ -10,24 +10,7 @@ services:
       - "127.0.0.1:${STUDIO_PORT:-8085}:8085"
     environment:
       STUDIO_DB: /data/studio.db
-      LAB_URL: http://jenkins:8080
-      LAB_PUBLIC_URL: http://localhost:${JENKINS_PORT:-8080}
-      LAB_TOKEN: ${LAB_TOKEN:?Run scripts/setup.ps1 first}
     volumes:
       - studio-data:/data
-  jenkins:
-    build:
-      context: ./lab
-      args:
-        JENKINS_IMAGE: ${JENKINS_IMAGE:-jenkins/jenkins:lts-jdk21}
-    ports:
-      - "127.0.0.1:${JENKINS_PORT:-8080}:8080"
-    environment:
-      JAVA_OPTS: -Djenkins.install.runSetupWizard=false
-      LAB_PASSWORD: ${LAB_PASSWORD:?Run scripts/setup.ps1 first}
-      LAB_TOKEN: ${LAB_TOKEN:?Run scripts/setup.ps1 first}
-    volumes:
-      - jenkins-data:/var/jenkins_home
 volumes:
   studio-data:
-  jenkins-data:
