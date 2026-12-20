@@ -5,6 +5,7 @@ import os
 import re
 import shlex
 import sqlite3
+import ssl
 import uuid
 from contextlib import closing
 from pathlib import Path
@@ -96,6 +97,53 @@ class ParameterInput(BaseModel):
     rows: list[list[str]] = Field(default_factory=list)
     gitUrl: str = ''
     gitCredentials: str = ''
+    choiceType: str = 'PT_SINGLE_SELECT'
+    multiSelectDelimiter: str = ','
+    visibleItemCount: int = 5
+    quoteValue: bool = False
+    allNodesMatchingLabel: bool = False
+    triggerIfResult: str = 'success'
+    ignoreOfflineNodes: bool = False
+    restEndpoint: str = ''
+    mimeType: str = 'APPLICATION_JSON'
+    valueExpression: str = ''
+    displayExpression: str = ''
+    valueOrder: str = 'NONE'
+    filter: str = ''
+    cacheTime: int = 0
+    allowEmptyValue: bool = False
+    enableValidation: bool = True
+    jiraIssueFilter: str = ''
+    altSummaryFields: str = ''
+    projectKey: str = ''
+    showReleased: bool = False
+    showUnreleased: bool = True
+    showArchived: bool = False
+    selectorXml: str = '<StatusBuildSelector/>'
+    promotionProcessName: str = ''
+    tagsDir: str = ''
+    tagsFilter: str = ''
+    reverseByDate: bool = False
+    reverseByName: bool = False
+    maxTags: str = ''
+    defaultCombinationFilter: str = ''
+    serverType: str = 'artifactory'
+    serverUrl: str = ''
+    paramType: str = 'version'
+    artifactName: str = ''
+    repoName: str = ''
+    versionRegex: str = ''
+    resultsCount: int = 10
+    filterRegex: str = '.+'
+    multiSelection: bool = False
+    artifactSort: str = 'asc'
+    selectEntry: str = 'none'
+    submitValue: str = 'both'
+    trim: bool = True
+    currentTool: bool = False
+    toolName: str = ''
+    allowedNodes: str = 'ALL (no restriction)'
+    defaultNodes: str = ''
     pluginLabel: str = ''
     rawXml: str = ''
 
@@ -114,6 +162,9 @@ class Workspace(BaseModel):
     @classmethod
     def normalize_parameters(cls, value):
         result = [ParameterInput.model_validate(parameter).model_dump() for parameter in value]
+        for parameter in result:
+            if parameter['type'] == 'Non-Stored Password':
+                parameter.update(default='', rawXml='')
         ids = set()
         for parameter in result:
             if not parameter['id'] or parameter['id'] in ids:
@@ -227,8 +278,17 @@ def profile_by_id(profile):
     return dict(row)
 
 
+def tls_verify():
+    for key in ('STUDIO_CA_BUNDLE', 'SSL_CERT_FILE', 'SSL_CERT_DIR'):
+        path = os.getenv(key)
+        if path:
+            return ssl.create_default_context(capath=path) if key == 'SSL_CERT_DIR' else ssl.create_default_context(cafile=path)
+    context = ssl.create_default_context()
+    return context if context.get_ca_certs() else True
+
+
 def send(profile, method, path, content=None, params=None, allowed=()):
-    with httpx.Client(timeout=30, trust_env=False) as client:
+    with httpx.Client(timeout=30, trust_env=False, verify=tls_verify()) as client:
         response = client.request(method, profile.get('internal', profile['url']).rstrip('/') + path,
                                   auth=(profile['username'], profile['token']), params=params, content=content,
                                   headers={'Content-Type': 'application/xml; charset=UTF-8'} if content else None)
@@ -241,6 +301,9 @@ def send(profile, method, path, content=None, params=None, allowed=()):
 
 
 def parts(path):
+    if path.endswith('/'):
+        raise ValueError('Enter a job name after the final slash')
+    path = path.lstrip('/')
     segments = path.split('/') if path else []
     if any(not segment.strip() or segment in ('.', '..') or any(char in segment for char in '\\?#%') for segment in segments):
         raise ValueError('Enter a Jenkins item path such as team/releases/build')
@@ -300,9 +363,62 @@ def server_inventory(profile: int = 0):
     return {**identity, 'plugins': inventory(profile_by_id(profile))}
 
 
+def detected_plugins(profile):
+    """Collect indirect evidence with a bounded number of read-only requests."""
+    from lxml import html, etree
+    detected = set()
+    pending = ['']
+    candidates = []
+    failures = (HTTPException, httpx.RequestError, ValueError, etree.ParserError)
+    for _ in range(8):
+        if not pending:
+            break
+        parent = pending.pop(0)
+        try:
+            entries = send(profile, 'GET', item(parent) + '/api/json',
+                           params={'tree': 'jobs[name,_class]'}).json().get('jobs', [])
+        except failures:
+            continue
+        for entry in entries:
+            cls = entry.get('_class', '')
+            path = '/'.join(filter(None, (parent, entry.get('name'))))
+            if cls.endswith('Folder'):
+                detected.add('cloudbees-folder')
+            if cls.endswith(('Folder', 'MultiBranchProject')):
+                pending.append(path)
+            elif cls.endswith(('.WorkflowJob', '.FreeStyleProject')):
+                if cls.endswith('.WorkflowJob'):
+                    detected.update(('workflow-job', 'workflow-cps'))
+                candidates.append(path)
+        if len(candidates) >= 3 and 'workflow-job' in detected:
+            break
+
+    tags = {tag: kind for kind, tag in xml.TYPES.items()}
+    tags[xml.extra.CURRENT_TOOL] = 'Tool Version'
+    for path in candidates[:3]:
+        try:
+            page = html.fromstring(send(profile, 'GET', item(path) + '/configure').text)
+        except failures:
+            continue
+        for url in page.xpath('//@href | //@src'):
+            detected.update(re.findall(r'/plugin/([A-Za-z0-9_.-]+)/', url))
+        for node in page.xpath('//*[@descriptorid or @class or @value]'):
+            descriptor = node.get('descriptorid', '')
+            if node.get('name') == 'parameterDefinitions':
+                tag = descriptor.replace('_', '__').replace('$', '_-')
+                detected.update(compatibility.PROVIDERS.get(tags.get(tag) or tags.get(descriptor), ()))
+            for value in (descriptor, node.get('class', ''), node.get('value', '')):
+                if 'hudson.plugins.git.GitSCM' in value:
+                    detected.add('git')
+                if 'workflow.cps.Cps' in value:
+                    detected.add('workflow-cps')
+    return detected
+
+
 def check_plugins(profile, config, folders=False, enforce=False):
     installed = inventory(profile)
-    result = compatibility.report(config, installed, folders)
+    detected = detected_plugins(profile) if installed is None else None
+    result = compatibility.report(config, installed, folders, detected=detected)
     if enforce and result['blocked']:
         raise HTTPException(409, 'Missing or inactive Jenkins plugins: ' + ', '.join(result['blocked']))
     return {**result, 'available': installed is not None, 'server': profile['name'], 'url': profile['url']}
@@ -321,7 +437,10 @@ def review(body: Job):
     missing_folder = False
     if len(segments) > 1:
         parent = item('/'.join(segments[:-1]))
-        missing_folder = send(profile, 'GET', parent + '/api/json', params={'tree': 'name'}, allowed=(404,)).status_code == 404
+        response = send(profile, 'GET', parent + '/api/json', params={'tree': 'name,_class'}, allowed=(404,))
+        missing_folder = response.status_code == 404
+        if not missing_folder and not response.json().get('_class', '').endswith('.Folder'):
+            raise ValueError('The destination must be a regular Jenkins folder')
         if missing_folder and not body.create_folders:
             raise ValueError('The destination folder is missing. Enable folder creation or choose another folder.')
     template = saved_config(profile, body.template) if body.template else None
@@ -334,6 +453,7 @@ def review(body: Job):
 def jobs(profile: int = 0, path: str = ''):
     response = send(profile_by_id(profile), 'GET', item(path) + '/api/json', params={'tree': 'jobs[name,fullName,_class]'})
     return [{'name': job['name'], 'path': job.get('fullName') or '/'.join(filter(None, [path, job['name']])),
+             'regularFolder': job.get('_class', '').endswith('.Folder'),
              'folder': job.get('_class', '').endswith(('Folder', 'MultiBranchProject', 'OrganizationFolder')),
              'class': job.get('_class', '')} for job in response.json().get('jobs', [])]
 
@@ -392,7 +512,7 @@ def parameter_types(profile: int = 0, path: str = ''):
         tag = descriptor.replace('_', '__').replace('$', '_-')
         label = ' '.join(node.xpath('./div[1]//text()[not(ancestor::a or ancestor::button)]')).strip().splitlines()
         types[tag] = dict(tag=tag, label=label[0].strip() if label else descriptor.split('.')[-1],
-                          kind=next((k for k, v in xml.TYPES.items() if v == tag), None))
+                          kind='Tool Version' if tag == xml.extra.CURRENT_TOOL else next((k for k, v in xml.TYPES.items() if v == tag), None))
     if not types:
         raise ValueError('Jenkins did not expose its parameter menu for this job.')
     return list(types.values())

@@ -23,6 +23,11 @@ import {
   actionLabels,
   actionsFor,
   catalog,
+  integrationFields,
+  fieldLabels,
+  fieldOptions,
+  fieldDefaults,
+  hasDefault,
   isChoice,
   operators,
   refs,
@@ -35,7 +40,13 @@ import {
 
 const tiers = [
   ['Core parameters', Object.keys(catalog).slice(0, 6)],
-  ['Dynamic & plugin parameters', Object.keys(catalog).slice(6)],
+  [
+    'Dynamic & plugin parameters',
+    Object.keys(catalog)
+      .slice(6)
+      .filter((k) => !(k in integrationFields)),
+  ],
+  ['Extended & integration parameters', Object.keys(integrationFields)],
 ] as const;
 export const iconFor = (kind: Kind) => catalog[kind as keyof typeof catalog] || Layers3;
 
@@ -263,9 +274,7 @@ export function Canvas({
             <div className="canvas-heading">
               <div>
                 <h2>Parameters</h2>
-                <p>
-                  Drag the grip to reorder. Drag the link icon onto another field to set a condition.
-                </p>
+                <p>Drag the grip to reorder. Drag the link icon onto another field to set a condition.</p>
               </div>
               <span>
                 {parameters.length} {parameters.length === 1 ? 'field' : 'fields'}
@@ -280,9 +289,7 @@ export function Canvas({
               </div>
             )}
             {[...groups, '']
-              .filter(
-                (group) => (group && !filtered) || parameters.some((p) => (p.group || '') === group),
-              )
+              .filter((group) => (group && !filtered) || parameters.some((p) => (p.group || '') === group))
               .map((group) => (
                 <section
                   className="group"
@@ -536,10 +543,7 @@ function Levels({ p, update }: { p: Parameter; update: (data: Partial<Parameter>
         </table>
       </div>
       <div>
-        <button
-          className="text-button"
-          onClick={() => update({ rows: [...rows, variables.map(() => '')] })}
-        >
+        <button className="text-button" onClick={() => update({ rows: [...rows, variables.map(() => '')] })}>
           + Add path
         </button>
         <button
@@ -612,11 +616,7 @@ export function Inspector({
         {tab === 'properties' ? (
           <>
             <Field label="Parameter name">
-              <input
-                className="mono"
-                value={p.name}
-                onChange={(e) => update({ name: e.target.value })}
-              />
+              <input className="mono" value={p.name} onChange={(e) => update({ name: e.target.value })} />
             </Field>
             <Field label="Description">
               <textarea
@@ -634,6 +634,53 @@ export function Inspector({
               </select>
             </Field>
             {p.type === 'Multiselect Parameter' && <Levels p={p} update={update} />}
+            {p.type === 'Non-Stored Password' && (
+              <p>Jenkins prompts for a password at build time. No default is stored.</p>
+            )}
+            {p.type === 'Hidden Parameter' && (
+              <p>Jenkins submits the default without displaying a field. Avoid secrets here.</p>
+            )}
+            {p.type === 'Extended Choice' && (
+              <p role="note">
+                This plugin is deprecated and has unresolved security issues. Use it only for existing
+                installations.
+              </p>
+            )}
+            {integrationFields[p.type]?.map((key) => {
+              const value = p[key] ?? fieldDefaults[key] ?? '';
+              const label = fieldLabels[key];
+              const choices = fieldOptions[key];
+              if (typeof value === 'boolean')
+                return (
+                  <label key={key} className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={value}
+                      onChange={(e) => update({ [key]: e.target.checked })}
+                    />
+                    {label}
+                  </label>
+                );
+              return (
+                <Field key={key} label={label}>
+                  {choices ? (
+                    <select value={String(value)} onChange={(e) => update({ [key]: e.target.value })}>
+                      {choices.map((option) => (
+                        <option key={option}>{option}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type={typeof value === 'number' ? 'number' : 'text'}
+                      value={String(value)}
+                      onChange={(e) =>
+                        update({ [key]: typeof value === 'number' ? Number(e.target.value) : e.target.value })
+                      }
+                    />
+                  )}
+                </Field>
+              );
+            })}
             {p.type === 'Run Parameter' && (
               <>
                 <Field label="Source job" hint="Full Jenkins path, including any folders.">
@@ -696,10 +743,7 @@ export function Inspector({
                 </Field>
                 {p.globalList && (
                   <Field label="Global list name" hint="Must already exist in Jenkins.">
-                    <input
-                      value={p.listName || ''}
-                      onChange={(e) => update({ listName: e.target.value })}
-                    />
+                    <input value={p.listName || ''} onChange={(e) => update({ listName: e.target.value })} />
                   </Field>
                 )}
                 <label className="checkline">
@@ -715,55 +759,54 @@ export function Inspector({
                     <input
                       type="checkbox"
                       checked={p.editableType === 'Filter'}
-                      onChange={(e) =>
-                        update({ editableType: e.target.checked ? 'Filter' : 'NoFilter' })
-                      }
+                      onChange={(e) => update({ editableType: e.target.checked ? 'Filter' : 'NoFilter' })}
                     />
                     Filter while typing
                   </label>
                 )}
               </>
             )}
-            {![
-              'Parameter Separator',
-              'Multiselect Parameter',
-              'Run Parameter',
-              'File',
-              'Stashed File',
-              'Base64 File',
-              'Password',
-              'Imported XML',
-            ].includes(p.type) && (
-              <Field label="Default value">
-                {p.type === 'Boolean' ? (
-                  <select
-                    value={p.default || 'false'}
-                    onChange={(e) => update({ default: e.target.value })}
-                  >
-                    <option>false</option>
-                    <option>true</option>
-                  </select>
-                ) : p.type === 'Choice' ? (
-                  <select
-                    value={p.default}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      update({
-                        default: value,
-                        options: [value, ...p.options.filter((v) => v !== value)],
-                      });
-                    }}
-                  >
-                    <option value="">First configured option</option>
-                    {p.options.filter(Boolean).map((option, index) => (
-                      <option key={index}>{option}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <input value={p.default} onChange={(e) => update({ default: e.target.value })} />
-                )}
-              </Field>
-            )}
+            {hasDefault(p.type) &&
+              ![
+                'Parameter Separator',
+                'Multiselect Parameter',
+                'Run Parameter',
+                'File',
+                'Stashed File',
+                'Base64 File',
+                'Password',
+                'Imported XML',
+              ].includes(p.type) && (
+                <Field label="Default value">
+                  {p.type === 'Boolean' ? (
+                    <select
+                      value={p.default || 'false'}
+                      onChange={(e) => update({ default: e.target.value })}
+                    >
+                      <option>false</option>
+                      <option>true</option>
+                    </select>
+                  ) : p.type === 'Choice' ? (
+                    <select
+                      value={p.default}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        update({
+                          default: value,
+                          options: [value, ...p.options.filter((v) => v !== value)],
+                        });
+                      }}
+                    >
+                      <option value="">First configured option</option>
+                      {p.options.filter(Boolean).map((option, index) => (
+                        <option key={index}>{option}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input value={p.default} onChange={(e) => update({ default: e.target.value })} />
+                  )}
+                </Field>
+              )}
             {isChoice(p.type) && !p.globalList && (
               <Field label="Options" hint="One option per line.">
                 <textarea
@@ -816,10 +859,7 @@ export function Inspector({
             {['Reactive', 'Reactive Reference', 'Active Choices'].includes(p.type) && (
               <details>
                 <summary>Sandboxed Groovy</summary>
-                <Field
-                  label="Main script"
-                  hint="Optional. Supported visual rules generate the main script."
-                >
+                <Field label="Main script" hint="Optional. Supported visual rules generate the main script.">
                   <textarea
                     className="mono"
                     rows={4}
@@ -840,10 +880,7 @@ export function Inspector({
             {(p.type === 'Git Parameter' || p.type === 'List Git Branches') && (
               <>
                 <Field label="Git selector">
-                  <select
-                    value={p.gitType || 'PT_TAG'}
-                    onChange={(e) => update({ gitType: e.target.value })}
-                  >
+                  <select value={p.gitType || 'PT_TAG'} onChange={(e) => update({ gitType: e.target.value })}>
                     {['PT_TAG', 'PT_BRANCH', 'PT_BRANCH_TAG', 'PT_REVISION', 'PT_PULL_REQUEST']
                       .slice(0, p.type === 'List Git Branches' ? 3 : 5)
                       .map((t) => (
@@ -1252,9 +1289,7 @@ export function Conditions({
                       className="icon-button"
                       aria-label="Remove comparison"
                       disabled={rule.tests.length === 1}
-                      onClick={() =>
-                        change(index, { tests: rule.tests.filter((_, i) => i !== testIndex) })
-                      }
+                      onClick={() => change(index, { tests: rule.tests.filter((_, i) => i !== testIndex) })}
                     >
                       <X size={15} />
                     </button>
@@ -1268,9 +1303,8 @@ export function Conditions({
                         </div>
                         {source.branchFilter && source.branchFilter !== '.*' && (
                           <p className="muted">
-                            Short names use the tag pattern{' '}
-                            <code>{source.tagPattern || releaseTags}</code>. Other names count as
-                            branches.
+                            Short names use the tag pattern <code>{source.tagPattern || releaseTags}</code>.
+                            Other names count as branches.
                           </p>
                         )}
                       </>

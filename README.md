@@ -7,10 +7,26 @@ Build parameter forms for an existing Jenkins server. Drag fields onto the canva
 Run Studio on a machine with Docker. The application starts one container and connects to your Jenkins server through a profile you configure in the UI.
 
 ```sh
-docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.2
+docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.3
 ```
 
 Open [Jenkins Parameter Studio](http://localhost:8085). You can design and export forms before connecting a server.
+
+### Internal certificate authorities
+
+Mount the PEM trust bundle read-only and point Studio to its path inside the container.
+Replace `/absolute/path/ca.pem` with the host file. Include all roots needed by your profiles.
+
+```sh
+docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data \
+  -v /absolute/path/ca.pem:/certs/corporate-ca.pem:ro \
+  -e STUDIO_CA_BUNDLE=/certs/corporate-ca.pem jenkins-parameter-studio-studio
+```
+
+Build the local image first with `docker compose build`. For Compose, add the same read-only
+mount under the studio service volumes and set `STUDIO_CA_BUNDLE` to the container path.
+Trust precedence is `STUDIO_CA_BUNDLE`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, system roots,
+then certifi if the system store is empty. Certificate and hostname checks remain enabled.
 
 ## Build from source
 
@@ -38,7 +54,7 @@ The server URL must be reachable from the Studio container. On Docker Desktop, u
 
 ### Use folder credentials
 
-Add **Credentials**, **List Git Branches**, or a **Git Parameter** with a checkout URL. In the job wizard, choose the connection, enter the full job path, and select **Load folder IDs**. Choose an ID from the destination folder or a parent folder. If listing is restricted, enter the ID manually.
+Add **Credentials**, **List Git Branches**, **REST List Parameter**, **REST Multi List**, **List Subversion Tags**, **Artifact Repository**, or a **Git Parameter** with a checkout URL. In the job wizard, choose the connection, enter the full job path, and select **Load folder IDs**. Choose an ID from the destination folder or a parent folder. If listing is restricted, enter the ID manually.
 
 The wizard selection applies to the current operation. Jenkins checks the credential type, domain, and permissions when the job uses the credential. A **Credentials** parameter lets the person starting a build change its default selection.
 
@@ -46,7 +62,11 @@ The wizard selection applies to the current operation. Jenkins checks the creden
 
 Under **Connections**, choose a profile, select **Test connection**, then **Export all plugins**. The file `jenkins-plugins.json` includes the ID, version, and active and enabled flags for every plugin, even when a search filter is applied. Your account needs permission to read the plugin inventory.
 
+When `/pluginManager` is unavailable, Studio samples accessible folders, jobs and configuration forms during review. **Detected** indicates indirect evidence. **Unverified** means Studio could not establish whether the plugin is available. Only direct inventory data confirms **Active**, **Inactive** or **Missing**.
+
 ## Design a form
+
+To use an existing folder, choose **Browse folders**, enter the folder and select **Use folder**. Append the job name after the slash. Enable **Create missing folders** only when new folders are needed.
 
 1. Drag a parameter from the library onto the canvas and edit its settings under **Properties**.
 2. Drag the link icon from a source field to its dependent field. Open **Conditions** to combine comparisons with **AND** or **OR**.
@@ -82,6 +102,18 @@ Select **Enable search in Jenkins** to add a search box to the build form. Searc
 
 [Parameter editor](screenshots/12-extra-editor.png) · [Jenkins build form](screenshots/13-extra-jenkins.png)
 
+### Extended & integration parameters
+
+- **Extended Choice** supports static options. The plugin is deprecated and has unresolved security issues. Script and property file configurations remain raw XML.
+- **Hidden Parameter** submits a configured value. Use **Non-Stored Password** for a secret entered at build time.
+- **Label** and **Node** control agent selection. Enter node lists separated by commas.
+- **REST List Parameter** and **REST Multi List** use a REST endpoint and JSONPath or XPath. Jenkins resolves live data at runtime.
+- **Jira Issue Parameter** takes a JQL filter. **Jira Release Version** uses a project key and release status.
+- **Copy Artifact Selector** accepts build selector XML. **Promoted Build** uses a source job and promotion process.
+- **List Subversion Tags** uses a tags directory. **Matrix Combinations** takes a combination filter.
+- **Artifact Repository** queries Artifactory or Nexus. **JFrog Pipelines** accepts integration metadata.
+- **Tool Version** defaults to `VersionsListDefinition`. Select the current Custom Tools option for `ToolVersionParameterDefinition`. Imported definitions retain their class.
+
 ## Import, update, and restore jobs
 
 - Use **Connections** to import a job from a nested folder. **Import file** accepts job XML, a parameter fragment, or Studio JSON.
@@ -98,14 +130,14 @@ The generated commands use a POSIX-compatible shell and local authentication fil
 
 GitHub Actions builds and smoke-tests Studio on pushes to `main` and pull requests targeting `main`. Pushing a Git tag publishes the Linux AMD64 Studio image to Docker Hub with the exact same tag. Choose a valid Docker tag and configure the `DOCKERHUB_TOKEN` repository secret with write access to the target repository.
 
-For example, to release a tested commit as `v1.0.3`, run the following commands.
+For example, to release a tested commit as `v1.0.4`, run the following commands.
 
 ```sh
-git tag v1.0.3
-git push origin v1.0.3
+git tag v1.0.4
+git push origin v1.0.4
 ```
 
-The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.3`. Use an explicit version when pulling an image.
+The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.4`. Use an explicit version when pulling an image.
 
 ## Verify a local installation
 

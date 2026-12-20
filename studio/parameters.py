@@ -301,6 +301,8 @@ def definition(p, pipeline=False):
 
 def import_definition(node):
     kind = next((kind for kind, tag in TYPES.items() if tag == node.tag), 'Imported XML')
+    if node.tag == extra.CURRENT_TOOL:
+        kind = 'Tool Version'
     options = [child.text or '' for child in node.findall('choices//string')]
     if kind == 'Editable Choice' and not options:
         options = val(node, 'choices').splitlines()
@@ -319,7 +321,7 @@ def import_definition(node):
                 filterLength=int(val(node, 'filterLength', '1')) if val(node, 'filterLength').isdigit() else 1,
                 listSize=int(val(node, 'listSize', '10')) if val(node, 'listSize').isdigit() else 10,
                 gitType=val(node, 'type', 'PT_TAG'), repository=val(node, 'useRepository'),
-                credentialType=val(node, 'credentialType'), rawXml=dump(node)) | details
+                credentialType=val(node, 'credentialType'), rawXml='' if kind == 'Non-Stored Password' else dump(node)) | details
 
 
 def import_xml(xml):

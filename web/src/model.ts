@@ -1,5 +1,18 @@
 import {
   AlignLeft,
+  ListChecks,
+  EyeOff,
+  Tag,
+  Server,
+  Globe,
+  Ticket,
+  Milestone,
+  PackageOpen,
+  Award,
+  Tags,
+  Grid2X2,
+  Package,
+  Wrench,
   Columns3,
   GitFork,
   ListTree,
@@ -40,6 +53,22 @@ export const catalog = {
   'List Git Branches': GitFork,
   'Parameter Separator': SeparatorHorizontal,
   'Run Parameter': History,
+  'Extended Choice': ListChecks,
+  'Hidden Parameter': EyeOff,
+  'Non-Stored Password': LockKeyhole,
+  Label: Tag,
+  Node: Server,
+  'REST List Parameter': Globe,
+  'REST Multi List': Globe,
+  'Jira Issue Parameter': Ticket,
+  'Jira Release Version': Milestone,
+  'Copy Artifact Selector': PackageOpen,
+  'Promoted Build': Award,
+  'List Subversion Tags': Tags,
+  'Matrix Combinations': Grid2X2,
+  'Artifact Repository': Package,
+  'JFrog Pipelines': Workflow,
+  'Tool Version': Wrench,
 } as const;
 export type Kind = keyof typeof catalog | 'Imported XML' | 'Stashed File';
 export type Test = { field: string; op: string; value: string };
@@ -69,6 +98,53 @@ export type Parameter = {
   rows?: string[][];
   gitUrl?: string;
   gitCredentials?: string;
+  choiceType?: string;
+  multiSelectDelimiter?: string;
+  visibleItemCount?: number;
+  quoteValue?: boolean;
+  allNodesMatchingLabel?: boolean;
+  triggerIfResult?: string;
+  ignoreOfflineNodes?: boolean;
+  restEndpoint?: string;
+  mimeType?: string;
+  valueExpression?: string;
+  displayExpression?: string;
+  valueOrder?: string;
+  filter?: string;
+  cacheTime?: number;
+  allowEmptyValue?: boolean;
+  enableValidation?: boolean;
+  jiraIssueFilter?: string;
+  altSummaryFields?: string;
+  projectKey?: string;
+  showReleased?: boolean;
+  showUnreleased?: boolean;
+  showArchived?: boolean;
+  selectorXml?: string;
+  promotionProcessName?: string;
+  tagsDir?: string;
+  tagsFilter?: string;
+  reverseByDate?: boolean;
+  reverseByName?: boolean;
+  maxTags?: string;
+  defaultCombinationFilter?: string;
+  serverType?: string;
+  serverUrl?: string;
+  paramType?: string;
+  artifactName?: string;
+  repoName?: string;
+  versionRegex?: string;
+  resultsCount?: number;
+  filterRegex?: string;
+  multiSelection?: boolean;
+  artifactSort?: string;
+  selectEntry?: string;
+  submitValue?: string;
+  trim?: boolean;
+  currentTool?: boolean;
+  toolName?: string;
+  allowedNodes?: string;
+  defaultNodes?: string;
   pluginLabel?: string;
   regex?: string;
   message?: string;
@@ -89,7 +165,7 @@ export type Parameter = {
 };
 export type Workspace = { title: string; parameters: Parameter[]; groups: string[] };
 export type Profile = { id: number; name: string; url: string; username: string };
-export type Item = { path: string; name: string; folder: boolean };
+export type Item = { path: string; name: string; folder: boolean; regularFolder: boolean };
 export const operators: Record<string, string> = {
   eq: 'equals',
   ne: 'does not equal',
@@ -111,7 +187,16 @@ export const actionLabels: Record<string, string> = {
   info: 'Show contextual information',
   validate: 'Validate with regex',
 };
-const choices = ['Choice', 'Active Choices', 'Reactive', 'Editable Choice', 'Extensible Choice'];
+const choices = [
+  'Extended Choice',
+  'Choice',
+  'Active Choices',
+  'Reactive',
+  'Editable Choice',
+  'Extensible Choice',
+];
+export const multipleChoice = (p: Parameter) =>
+  p.type === 'Extended Choice' && ['PT_CHECKBOX', 'PT_MULTI_SELECT'].includes(p.choiceType || '');
 export const isChoice = (kind: Kind) => choices.includes(kind);
 export const valueList = (value: string) =>
   value
@@ -127,10 +212,197 @@ export const supported = (p: Parameter, action: string) => {
     (p.type === 'String' && ['show', 'hide', 'default', 'info'].includes(action))
   )
     return ['show', 'hide', 'default', 'info'].includes(action);
-  return (
-    ['Choice', 'Active Choices', 'Reactive'].includes(p.type) && ['options', 'default'].includes(action)
-  );
+  return ['Choice', 'Active Choices', 'Reactive'].includes(p.type) && ['options', 'default'].includes(action);
 };
+export const integrationFields: Partial<Record<Kind, (keyof Parameter)[]>> = {
+  'Extended Choice': ['choiceType', 'multiSelectDelimiter', 'visibleItemCount', 'quoteValue'],
+  'Hidden Parameter': [],
+  'Non-Stored Password': [],
+  Label: ['allNodesMatchingLabel', 'triggerIfResult'],
+  Node: ['allowedNodes', 'defaultNodes', 'triggerIfResult', 'ignoreOfflineNodes'],
+  'REST List Parameter': [
+    'restEndpoint',
+    'gitCredentials',
+    'mimeType',
+    'valueExpression',
+    'displayExpression',
+    'valueOrder',
+    'filter',
+    'cacheTime',
+    'allowEmptyValue',
+    'enableValidation',
+  ],
+  'REST Multi List': [
+    'restEndpoint',
+    'gitCredentials',
+    'mimeType',
+    'valueExpression',
+    'displayExpression',
+    'valueOrder',
+    'filter',
+    'cacheTime',
+    'allowEmptyValue',
+    'enableValidation',
+  ],
+  'Jira Issue Parameter': ['jiraIssueFilter', 'altSummaryFields'],
+  'Jira Release Version': ['projectKey', 'showReleased', 'showUnreleased', 'showArchived'],
+  'Copy Artifact Selector': ['selectorXml'],
+  'Promoted Build': ['projectName', 'promotionProcessName'],
+  'List Subversion Tags': [
+    'tagsDir',
+    'gitCredentials',
+    'tagsFilter',
+    'reverseByDate',
+    'reverseByName',
+    'maxTags',
+  ],
+  'Matrix Combinations': ['defaultCombinationFilter'],
+  'Artifact Repository': [
+    'serverType',
+    'serverUrl',
+    'gitCredentials',
+    'paramType',
+    'artifactName',
+    'repoName',
+    'versionRegex',
+    'resultsCount',
+    'filterRegex',
+    'multiSelection',
+    'artifactSort',
+    'selectEntry',
+    'submitValue',
+  ],
+  'JFrog Pipelines': ['trim'],
+  'Tool Version': ['toolName', 'currentTool'],
+};
+export const fieldLabels: Record<string, string> = {
+  gitCredentials: 'Credential ID',
+  selectorXml: 'Default build selector XML',
+  jiraIssueFilter: 'Jira issue filter (JQL)',
+  serverUrl: 'Server URL',
+  restEndpoint: 'REST endpoint URL',
+  defaultNodes: 'Default nodes (comma-separated)',
+  allowedNodes: 'Allowed nodes (comma-separated)',
+  valueExpression: 'Value expression (JSONPath or XPath)',
+  tagsDir: 'Subversion tags URL',
+  defaultCombinationFilter: 'Default matrix filter',
+  currentTool: 'Use ToolVersionParameterDefinition (current Custom Tools)',
+  toolName: 'Jenkins tool name',
+  projectName: 'Source job',
+  artifactSort: 'Sort order',
+  choiceType: 'Choice type',
+  multiSelectDelimiter: 'Multi select delimiter',
+  visibleItemCount: 'Visible item count',
+  quoteValue: 'Quote value',
+  allNodesMatchingLabel: 'All nodes matching label',
+  triggerIfResult: 'Trigger if result',
+  ignoreOfflineNodes: 'Ignore offline nodes',
+  mimeType: 'Mime type',
+  displayExpression: 'Display expression',
+  valueOrder: 'Value order',
+  filter: 'Filter',
+  cacheTime: 'Cache time',
+  allowEmptyValue: 'Allow empty value',
+  enableValidation: 'Enable validation',
+  altSummaryFields: 'Alt summary fields',
+  projectKey: 'Project key',
+  showReleased: 'Show released',
+  showUnreleased: 'Show unreleased',
+  showArchived: 'Show archived',
+  promotionProcessName: 'Promotion process name',
+  tagsFilter: 'Tags filter',
+  reverseByDate: 'Reverse by date',
+  reverseByName: 'Reverse by name',
+  maxTags: 'Max tags',
+  serverType: 'Server type',
+  paramType: 'Param type',
+  artifactName: 'Artifact name',
+  repoName: 'Repo name',
+  versionRegex: 'Version regex',
+  resultsCount: 'Results count',
+  filterRegex: 'Filter regex',
+  multiSelection: 'Multi selection',
+  selectEntry: 'Select entry',
+  submitValue: 'Submit value',
+  trim: 'Trim',
+};
+export const fieldOptions: Record<string, string[]> = {
+  choiceType: ['PT_SINGLE_SELECT', 'PT_MULTI_SELECT', 'PT_RADIO', 'PT_CHECKBOX'],
+  mimeType: ['APPLICATION_JSON', 'APPLICATION_XML'],
+  valueOrder: ['NONE', 'ASC', 'DSC', 'REV'],
+  triggerIfResult: [
+    'success',
+    'unstable',
+    'allCases',
+    'multiSelectionDisallowed',
+    'allowMultiSelectionForConcurrentBuilds',
+  ],
+  serverType: ['artifactory', 'nexus'],
+  paramType: ['version', 'path', 'repository'],
+  artifactSort: ['asc', 'desc'],
+  selectEntry: ['none', 'first', 'last'],
+  submitValue: ['both', 'label', 'path'],
+};
+export const fieldDefaults: Record<string, string | boolean | number> = {
+  choiceType: 'PT_SINGLE_SELECT',
+  mimeType: 'APPLICATION_JSON',
+  valueOrder: 'NONE',
+  triggerIfResult: 'success',
+  serverType: 'artifactory',
+  paramType: 'version',
+  artifactSort: 'asc',
+  selectEntry: 'none',
+  submitValue: 'both',
+  multiSelectDelimiter: ',',
+  visibleItemCount: 5,
+  cacheTime: 0,
+  resultsCount: 10,
+  filterRegex: '.+',
+  selectorXml: '<StatusBuildSelector/>',
+  allowedNodes: 'ALL (no restriction)',
+  defaultNodes: '',
+  quoteValue: false,
+  allNodesMatchingLabel: false,
+  ignoreOfflineNodes: false,
+  allowEmptyValue: false,
+  enableValidation: true,
+  showReleased: false,
+  showUnreleased: true,
+  showArchived: false,
+  reverseByDate: false,
+  reverseByName: false,
+  multiSelection: false,
+  trim: true,
+  restEndpoint: '',
+  valueExpression: '',
+  displayExpression: '',
+  filter: '',
+  jiraIssueFilter: '',
+  altSummaryFields: '',
+  projectKey: '',
+  promotionProcessName: '',
+  tagsDir: '',
+  tagsFilter: '',
+  maxTags: '',
+  defaultCombinationFilter: '',
+  serverUrl: '',
+  artifactName: '',
+  repoName: '',
+  versionRegex: '',
+  currentTool: false,
+  toolName: '',
+};
+export const hasDefault = (type: Kind) =>
+  !integrationFields[type] ||
+  [
+    'Extended Choice',
+    'Hidden Parameter',
+    'Label',
+    'REST List Parameter',
+    'REST Multi List',
+    'List Subversion Tags',
+    'JFrog Pipelines',
+  ].includes(type);
 export const actionsFor = (p: Parameter) =>
   Object.keys(actionLabels).filter((action) => {
     if (action === 'options') return isChoice(p.type);
@@ -144,12 +416,16 @@ export const actionsFor = (p: Parameter) =>
         'Reactive Reference',
       ].includes(p.type);
     if (action === 'default')
-      return !['File', 'Stashed File', 'Base64 File', 'Password', 'Imported XML'].includes(p.type);
+      return (
+        hasDefault(p.type) &&
+        !['File', 'Stashed File', 'Base64 File', 'Password', 'Imported XML'].includes(p.type)
+      );
     return true;
   });
 export function blank(type: Kind, name: string): Parameter {
   return {
     id: crypto.randomUUID(),
+    ...Object.fromEntries((integrationFields[type] || []).map((key) => [key, fieldDefaults[key] ?? ''])),
     ...(type === 'Git Parameter' ? { gitType: 'PT_BRANCH_TAG', branchFilter: shortNames } : {}),
     ...(type === 'List Git Branches' ? { gitType: 'PT_BRANCH', branchFilter: listShortNames } : {}),
     ...(type === 'Parameter Separator' ? { sectionHeader: 'Build settings' } : {}),
@@ -180,9 +456,7 @@ export const releaseTags = 'v?[0-9]+[.][0-9]+.*';
 export function gitTest(source: Parameter, branch: boolean): Pick<Test, 'op' | 'value'> {
   if ((source.branchFilter || '.*') === '.*') {
     if (source.type === 'List Git Branches')
-      return branch
-        ? { op: 'starts', value: 'refs/heads/' }
-        : { op: 'regex', value: '^(?!refs/heads/).+' };
+      return branch ? { op: 'starts', value: 'refs/heads/' } : { op: 'regex', value: '^(?!refs/heads/).+' };
     return branch ? { op: 'starts', value: 'origin/' } : { op: 'regex', value: '^(?!origin/).+' };
   }
   const pattern = source.tagPattern || releaseTags;
@@ -206,8 +480,7 @@ export function labRefs(p: Parameter) {
       .join('.*');
     if (p.gitType !== 'PT_BRANCH' && matchesRegex(pattern, 'v1.2')) list.push('v1.2');
     const sort = p.sortMode || 'DESCENDING_SMART';
-    if (sort !== 'NONE')
-      list.sort((a, b) => a.localeCompare(b, 'en', { numeric: sort.includes('SMART') }));
+    if (sort !== 'NONE') list.sort((a, b) => a.localeCompare(b, 'en', { numeric: sort.includes('SMART') }));
     if (sort.startsWith('DESCENDING')) list.reverse();
   } catch {
     return [];
@@ -238,9 +511,7 @@ export function demo(): Workspace {
     ...blank('String', name),
     description,
     group,
-    rules: [
-      { action: 'show', join: 'AND', value: '', tests: [{ field: 'BUILD_TYPE', op: 'eq', value }] },
-    ],
+    rules: [{ action: 'show', join: 'AND', value: '', tests: [{ field: 'BUILD_TYPE', op: 'eq', value }] }],
   });
   return {
     title: 'Release build',
@@ -349,6 +620,7 @@ export function simulate(parameters: Parameter[], inputs: Record<string, string>
     if (
       isChoice(p.type) &&
       p.type !== 'Editable Choice' &&
+      !multipleChoice(p) &&
       !p.editable &&
       !p.globalList &&
       !options.includes(value)

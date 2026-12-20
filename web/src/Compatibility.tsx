@@ -19,8 +19,7 @@ export function PluginList({ data }: { data: Inventory }) {
   const active = plugins.filter((p) => p.active && p.enabled).length;
   const matches = plugins
     .filter(
-      (p) =>
-        (!issues || !p.active || !p.enabled) && p.shortName.toLowerCase().includes(query.toLowerCase()),
+      (p) => (!issues || !p.active || !p.enabled) && p.shortName.toLowerCase().includes(query.toLowerCase()),
     )
     .sort((a, b) => a.shortName.localeCompare(b.shortName));
   return (
@@ -29,7 +28,10 @@ export function PluginList({ data }: { data: Inventory }) {
         Connected as {data.user} · Jenkins {data.version || 'version unavailable'}
       </h3>
       {!data.plugins ? (
-        <p>Plugin list unavailable. Check access to the Jenkins plugin manager.</p>
+        <p>
+          The /pluginManager inventory may require additional permissions. Job review can still detect plugins
+          from accessible jobs and forms.
+        </p>
       ) : (
         <>
           <button
@@ -57,11 +59,7 @@ export function PluginList({ data }: { data: Inventory }) {
           <div className="plugin-tools">
             <div className="search">
               <Search size={15} />
-              <input
-                placeholder="Find a plugin"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
+              <input placeholder="Find a plugin" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
             <label className="checkline">
               <input type="checkbox" checked={issues} onChange={(e) => setIssues(e.target.checked)} />
@@ -90,10 +88,7 @@ export function PluginList({ data }: { data: Inventory }) {
 }
 
 export function ServerCheck({ report }: { report: Report }) {
-  const uncertain =
-    !report.available ||
-    report.unknown.length > 0 ||
-    report.checks.some((c) => c.status === 'Unverified');
+  const uncertain = report.unknown.length > 0 || report.checks.some((c) => c.status === 'Unverified');
   return (
     <section className="plugin-panel">
       <h3>
@@ -112,12 +107,15 @@ export function ServerCheck({ report }: { report: Report }) {
         </p>
       )}
       {!report.available && (
-        <p>Jenkins did not expose the plugin inventory. You can proceed with unverified requirements.</p>
+        <p>
+          The /pluginManager inventory is unavailable, often due to permissions. Detected means Studio found
+          evidence in visible jobs or configuration forms. Versions and active status remain unconfirmed.
+        </p>
       )}
       {report.unknown.length > 0 && (
         <p>
-          Unknown plugin provider for {report.unknown.join(', ')}. Verify the parameter definition on
-          this server.
+          Unknown plugin provider for {report.unknown.join(', ')}. Verify the parameter definition on this
+          server.
         </p>
       )}
       {!report.checks.length && <p>No additional plugins identified.</p>}
@@ -129,7 +127,7 @@ export function ServerCheck({ report }: { report: Report }) {
               <small>{c.uses.join(', ')}</small>
             </strong>
             <code>{c.version}</code>
-            <span className={c.status === 'Active' ? 'ok' : 'issue'}>{c.status}</span>
+            <span className={['Active', 'Detected'].includes(c.status) ? 'ok' : 'issue'}>{c.status}</span>
           </div>
         ))}
       </div>

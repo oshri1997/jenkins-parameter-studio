@@ -14,7 +14,16 @@ import {
   X,
 } from 'lucide-react';
 import { Field } from './Editor';
-import { api, isChoice, simulate, type Item, type Profile, type Workspace } from './model';
+import {
+  api,
+  integrationFields,
+  multipleChoice,
+  isChoice,
+  simulate,
+  type Item,
+  type Profile,
+  type Workspace,
+} from './model';
 
 export function Dialog({
   title,
@@ -108,7 +117,7 @@ export function Preview({ workspace }: { workspace: Workspace }) {
         const value = fields.get(p.id)!.value;
         return [
           p.name,
-          p.type === 'Password'
+          ['Password', 'Non-Stored Password'].includes(p.type)
             ? value
               ? '••••••'
               : ''
@@ -128,6 +137,7 @@ export function Preview({ workspace }: { workspace: Workspace }) {
           <p className="muted">Change values to see which fields the conditions reveal.</p>
           {visible.map((p) => {
             const field = fields.get(p.id)!;
+            if (p.type === 'Hidden Parameter') return null;
             if (p.type === 'Parameter Separator')
               return (
                 <h3 className="preview-divider" key={p.id}>
@@ -187,6 +197,8 @@ export function Preview({ workspace }: { workspace: Workspace }) {
                 <Field
                   label={p.name}
                   hint={
+                    (p.type in integrationFields &&
+                      !['Extended Choice', 'Non-Stored Password'].includes(p.type)) ||
                     p.type === 'Run Parameter' ||
                     p.globalList ||
                     (p.type === 'List Git Branches' && !lab)
@@ -201,10 +213,23 @@ export function Preview({ workspace }: { workspace: Workspace }) {
                         <option key={ref}>{ref}</option>
                       ))}
                     </select>
-                  ) : isChoice(p.type) &&
-                    p.type !== 'Editable Choice' &&
-                    !p.editable &&
-                    !p.globalList ? (
+                  ) : multipleChoice(p) ? (
+                    <select
+                      multiple
+                      value={field.value.split(p.multiSelectDelimiter || ',')}
+                      onChange={(e) =>
+                        change(
+                          Array.from(e.target.selectedOptions, (o) => o.value).join(
+                            p.multiSelectDelimiter || ',',
+                          ),
+                        )
+                      }
+                    >
+                      {filtered.map((o) => (
+                        <option key={o}>{o}</option>
+                      ))}
+                    </select>
+                  ) : isChoice(p.type) && p.type !== 'Editable Choice' && !p.editable && !p.globalList ? (
                     <select
                       value={filtered.includes(field.value) ? field.value : ''}
                       onChange={(e) => change(e.target.value)}
@@ -243,7 +268,7 @@ export function Preview({ workspace }: { workspace: Workspace }) {
                     <input type="file" onChange={(e) => change(e.target.files?.[0]?.name || '')} />
                   ) : (
                     <input
-                      type={p.type === 'Password' ? 'password' : 'text'}
+                      type={['Password', 'Non-Stored Password'].includes(p.type) ? 'password' : 'text'}
                       value={field.value}
                       onChange={(e) => change(e.target.value)}
                     />
@@ -273,13 +298,12 @@ export function Preview({ workspace }: { workspace: Workspace }) {
             </>
           )}
           <p>
-            Depending on the Jenkins configuration, hidden text fields may keep their labels and submit an empty string. Custom Groovy, SCM and credential options are resolved by Jenkins.
+            Depending on the Jenkins configuration, hidden text fields may keep their labels and submit an
+            empty string. Custom Groovy, SCM and credential options are resolved by Jenkins.
           </p>
           {result && (
             <span className="badge green-badge">
-              {visible.some((p) => fields.get(p.id)!.errors.length)
-                ? 'Validation errors'
-                : 'Values checked'}
+              {visible.some((p) => fields.get(p.id)!.errors.length) ? 'Validation errors' : 'Values checked'}
             </span>
           )}
         </aside>
@@ -341,7 +365,7 @@ function Browser({
   }, [profile, folder]);
   const matches = items.filter(
     (item) =>
-      (!foldersOnly || item.folder) && item.name.toLowerCase().includes(search.trim().toLowerCase()),
+      (!foldersOnly || item.regularFolder) && item.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
   return (
     <div className="job-browser">
@@ -442,11 +466,7 @@ export function Connections({
               ))}
             </select>
           </Field>
-          <button
-            className="button secondary"
-            disabled={testing}
-            onClick={() => setNewProfile(!newProfile)}
-          >
+          <button className="button secondary" disabled={testing} onClick={() => setNewProfile(!newProfile)}>
             {newProfile ? 'Cancel profile' : 'Add profile'}
           </button>
           {profiles.length > 0 && (
@@ -572,9 +592,7 @@ function CredentialSelection({
       )}
       {error && <p role="alert">{error}</p>}
       {result && result.unavailable.length > 0 && (
-        <p role="status">
-          Missing folder or no permission to list IDs in {result.unavailable.join(', ')}.
-        </p>
+        <p role="status">Missing folder or no permission to list IDs in {result.unavailable.join(', ')}.</p>
       )}
       {result && !result.credentials.length && (
         <p>No folder IDs visible. You can still enter an ID manually.</p>
@@ -599,9 +617,7 @@ function CredentialSelection({
               </Field>
             )}
             <Field
-              label={
-                p.name + (p.type === 'Credentials' ? ' · default credential ID' : ' · Git credential ID')
-              }
+              label={p.name + (p.type === 'Credentials' ? ' · default credential ID' : ' · credential ID')}
               hint={
                 p.type === 'Credentials'
                   ? 'Build users can change this default. Enter only the Jenkins ID.'
@@ -639,7 +655,7 @@ export function Wizard({
     [path, setPath] = useState(mode === 'update' ? importedPath : ''),
     [kind, setKind] = useState(checkout ? 'Freestyle' : 'Pipeline');
   const [template, setTemplate] = useState(''),
-    [folders, setFolders] = useState(true),
+    [folders, setFolders] = useState(false),
     [browse, setBrowse] = useState(''),
     [step, setStep] = useState(1);
   const [confirmed, setConfirmed] = useState(false),
@@ -662,7 +678,13 @@ export function Wizard({
   const credentialFields = parameters.filter(
     (p) =>
       p.type === 'Credentials' ||
-      p.type === 'List Git Branches' ||
+      [
+        'List Git Branches',
+        'REST List Parameter',
+        'REST Multi List',
+        'List Subversion Tags',
+        'Artifact Repository',
+      ].includes(p.type) ||
       (mode === 'create' && p.type === 'Git Parameter' && p.gitUrl),
   );
   const body: JobPayload = {
@@ -804,20 +826,20 @@ export function Wizard({
                   }}
                 />
               </Field>
-              <button
-                className="button secondary"
-                onClick={() => setBrowse(browse === 'path' ? '' : 'path')}
-              >
+              <button className="button secondary" onClick={() => setBrowse(browse === 'path' ? '' : 'path')}>
                 Browse {mode === 'create' ? 'folders' : 'jobs'}
               </button>
             </div>
+            {path.trim().endsWith('/') && <p role="alert">Enter a job name after the final slash.</p>}
             {browse === 'path' && (
               <Browser
                 profile={profile}
                 foldersOnly={mode === 'create'}
                 pick={(p) => {
                   setOverrides({});
-                  setPath(mode === 'create' ? [p, path.split('/').at(-1)].filter(Boolean).join('/') : p);
+                  const name = path.trim().split('/').at(-1) || '';
+                  const job = path.replace(/^\/+/, '') === p ? '' : name;
+                  setPath(mode === 'create' ? (p ? p + '/' : '') + job : p);
                   setBrowse('');
                 }}
               />
@@ -870,11 +892,7 @@ export function Wizard({
                   />
                 )}
                 <label className="checkline">
-                  <input
-                    type="checkbox"
-                    checked={folders}
-                    onChange={(e) => setFolders(e.target.checked)}
-                  />{' '}
+                  <input type="checkbox" checked={folders} onChange={(e) => setFolders(e.target.checked)} />{' '}
                   Create missing folders
                 </label>
                 <Notices messages={['New jobs start disabled.']} />
@@ -919,14 +937,8 @@ export function Wizard({
               </Field>
             )}
             <label className="checkline">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />{' '}
-              {backupId
-                ? 'Restore this complete Jenkins configuration'
-                : 'Apply this XML change to Jenkins'}
+              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />{' '}
+              {backupId ? 'Restore this complete Jenkins configuration' : 'Apply this XML change to Jenkins'}
             </label>
           </>
         )}
@@ -949,7 +961,7 @@ export function Wizard({
             </button>
             <button
               className="button primary"
-              disabled={!path.trim() || !profiles.length || busy}
+              disabled={!path.trim() || path.trim().endsWith('/') || !profiles.length || busy}
               onClick={validateJob}
             >
               {mode === 'create' ? 'Review job' : 'Generate XML diff'} <ArrowRight size={16} />
@@ -970,16 +982,10 @@ export function Wizard({
             </button>
             <button
               className="button primary"
-              disabled={
-                busy || (!backupId && !!report?.blocked.length) || (mode === 'update' && !confirmed)
-              }
+              disabled={busy || (!backupId && !!report?.blocked.length) || (mode === 'update' && !confirmed)}
               onClick={() => submit(Boolean(backupId))}
             >
-              {mode === 'create'
-                ? 'Create disabled job'
-                : backupId
-                  ? 'Restore backup'
-                  : 'Back up and update'}
+              {mode === 'create' ? 'Create disabled job' : backupId ? 'Restore backup' : 'Back up and update'}
             </button>
           </>
         )}

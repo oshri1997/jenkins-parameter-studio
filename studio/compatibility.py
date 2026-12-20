@@ -29,6 +29,7 @@ def requirements(config, folders=False):
     if root.find('scm[@class="hudson.plugins.git.GitSCM"]') is not None:
         required['git'].add('Checkout')
     types = {tag: kind for kind, tag in xml.TYPES.items()}
+    types[xml.extra.CURRENT_TOOL] = 'Tool Version'
     definitions = root.findall('properties/hudson.model.ParametersDefinitionProperty/parameterDefinitions/*')
     for node in definitions:
         name = xml.val(node, 'name', node.tag)
@@ -46,14 +47,14 @@ def requirements(config, folders=False):
     return required, unknown
 
 
-def report(config, inventory, folders=False):
+def report(config, inventory, folders=False, detected=None):
     requirements_by_id, unknown = requirements(config, folders)
     installed = {p['shortName']: p for p in inventory or []}
     checks = []
     for key, uses in sorted(requirements_by_id.items()):
         plugin = installed.get(key)
         if inventory is None:
-            status = 'Unverified'
+            status = 'Detected' if key in (detected or ()) else 'Unverified'
         elif plugin is None:
             status = 'Missing'
         elif plugin.get('active') is False or plugin.get('enabled') is False:
