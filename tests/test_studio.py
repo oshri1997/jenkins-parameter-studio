@@ -1,12 +1,42 @@
 import os
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import httpx
+from fastapi.testclient import TestClient
 from studio import main, extra, compatibility, parameters as xml
+from studio.access import studio_password
 
 
 class StudioTests(unittest.TestCase):
+    def test_studio_password_persists(self):
+        with TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            path = Path(directory)
+            password = studio_password(path)
+            self.assertEqual(studio_password(path), password)
+            self.assertGreaterEqual(len(password), 32)
+            if os.name == 'posix':
+                self.assertEqual((path / '.studio-password').stat().st_mode & 0o777, 0o600)
+
+    def test_studio_api_requires_authentication_and_same_origin(self):
+        password = studio_password(main.db_path.parent)
+        with TestClient(main.app) as client:
+            self.assertEqual(client.get('/api/health').status_code, 200)
+            anonymous = client.get('/api/profiles')
+            self.assertEqual(anonymous.status_code, 401)
+            self.assertIn('Basic', anonymous.headers['WWW-Authenticate'])
+            self.assertEqual(client.get('/api/profiles', auth=('studio', 'wrong')).status_code, 401)
+            self.assertEqual(client.post('/api/jenkins/create', json={}).status_code, 401)
+            client.auth = ('studio', password)
+            self.assertEqual(client.get('/api/profiles').status_code, 200)
+            denied = client.post('/api/validate', json={}, headers={'Origin': 'https://other.example'})
+            self.assertEqual(denied.status_code, 403)
+            response = client.post('/api/validate', json={}, headers={'Origin': 'http://testserver'})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {'errors': []})
+
     def test_tls_precedence(self):
         with patch.dict(os.environ, {}, clear=True), patch('ssl.create_default_context') as context:
             context.return_value.get_ca_certs.return_value = []

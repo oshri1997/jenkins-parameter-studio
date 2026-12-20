@@ -1,9 +1,14 @@
+import { studioCredentials } from './studio-auth.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const studioUrl = process.env.STUDIO_URL || 'http://127.0.0.1:8085';
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 960 },
+    httpCredentials: studioCredentials(studioUrl),
+  });
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -64,7 +69,7 @@ try {
       },
     }),
   );
-  await page.goto(process.env.STUDIO_URL || 'http://127.0.0.1:8085');
+  await page.goto(studioUrl);
   await page.getByText('Saved locally').waitFor();
   const items = page
     .locator('.library-section')

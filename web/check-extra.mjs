@@ -1,3 +1,4 @@
+import { studioCredentials } from './studio-auth.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +9,7 @@ const env = Object.fromEntries(
     .map((s) => s.split('=')),
 );
 const browser = await chromium.launch({ channel: 'chrome' });
-const page = await browser.newPage({ viewport: { width: 1440, height: 990 } });
+const page = await browser.newPage({ viewport: { width: 1440, height: 990 }, httpCredentials: studioCredentials('http://localhost:' + env.STUDIO_PORT, env.STUDIO_PASSWORD) });
 page.setDefaultTimeout(6500);
 page.on('pageerror', (e) => console.error(e.message));
 const btn = (name) => page.getByRole('button', { name, exact: true });

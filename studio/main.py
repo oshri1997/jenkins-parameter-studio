@@ -20,12 +20,16 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import parameters as xml
 from . import compatibility
+from .access import protect_studio, studio_password
 
 app = FastAPI(title='Jenkins Parameter Studio')
 db_path = Path(os.environ.get('STUDIO_DB', '.local/studio.db'))
 dist = Path(__file__).resolve().parents[1] / 'web' / 'dist'
 mutation = Lock()
 db_path.parent.mkdir(parents=True, exist_ok=True)
+db_path.touch(mode=0o600, exist_ok=True)
+db_path.chmod(0o600)
+app.middleware('http')(protect_studio(studio_password(db_path.parent)))
 
 
 def db():

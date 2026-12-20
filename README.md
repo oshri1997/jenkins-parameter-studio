@@ -7,7 +7,7 @@ Build parameter forms for an existing Jenkins server. Drag fields onto the canva
 Run Studio on a machine with Docker. The application starts one container and connects to your Jenkins server through a profile you configure in the UI.
 
 ```sh
-docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.4
+docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.5
 ```
 
 Open [Jenkins Parameter Studio](http://localhost:8085). You can design and export forms before connecting a server.
@@ -39,9 +39,20 @@ docker compose ps
 
 The first build downloads the base images and application dependencies. The built image includes all UI assets and fonts. To start from a local build offline, run `docker compose up -d --no-build --pull never`. To stop Studio and retain its data, run `docker compose stop`.
 
-Compose uses port `8085` by default. Set `STUDIO_PORT` in a local `.env` file to use another port. For an internal registry, set `NODE_IMAGE` and `PYTHON_IMAGE` to compatible base images.
+Compose uses port `8085` by default. Set `STUDIO_PORT` in a local `.env` file to use another port. For an internal registry, use compatible Alpine-based images for `NODE_IMAGE` and `PYTHON_IMAGE`.
 
 Studio stores the workspace, connection profiles, and XML backups in SQLite under `/data`. Keep the service bound to loopback for single-user use. Restrict access to the volume because it contains Jenkins API tokens and configuration backups.
+
+### Sign in to Studio
+
+The editor and API require a Studio login. Enter `studio` as the username. Retrieve the generated password from the running container after its first start.
+
+```sh
+docker compose exec -T studio cat /data/.studio-password
+```
+
+For a standalone Podman container, use `podman exec jenkins-parameter-studio cat /data/.studio-password`.
+The same data volume preserves the password, profiles and drafts on upgrade. A custom deployment can supply a strong `STUDIO_PASSWORD` of at least 16 characters. Use HTTPS for Studio access outside loopback, and preserve the original Host when proxying requests.
 
 ## Connect to Jenkins
 
@@ -130,14 +141,14 @@ The generated commands use a POSIX-compatible shell and local authentication fil
 
 GitHub Actions builds and smoke-tests Studio on pushes to `main` and pull requests targeting `main`. Pushing a Git tag publishes the Linux AMD64 Studio image to Docker Hub with the exact same tag. Choose a valid Docker tag and configure the `DOCKERHUB_TOKEN` repository secret with write access to the target repository.
 
-For example, to release a tested commit as `v1.0.5`, run the following commands.
+For example, to release a tested commit as `v1.0.6`, run the following commands.
 
 ```sh
-git tag v1.0.5
-git push origin v1.0.5
+git tag v1.0.6
+git push origin v1.0.6
 ```
 
-The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.5`. Use an explicit version when pulling an image.
+The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.6`. Use an explicit version when pulling an image.
 
 ## Verify a local installation
 

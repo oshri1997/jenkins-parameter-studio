@@ -41,7 +41,12 @@ jobs:
           trap 'docker logs studio-test; docker rm -f studio-test' EXIT
           curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 -o health.json http://127.0.0.1:8085/api/health
           grep -q '"status":"ok"' health.json
-          curl -fsS http://127.0.0.1:8085/ | grep -q 'Jenkins Parameter Studio'
+          if [[ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8085/api/profiles)" != 401 ]]; then
+            echo 'Studio must require authentication to read profiles.' >&2
+            exit 1
+          fi
+          studio_password="$(docker exec studio-test cat /data/.studio-password)"
+          curl -fsS --user "studio:$studio_password" http://127.0.0.1:8085/ | grep -q 'Jenkins Parameter Studio'
 
       - name: Publish Studio to Docker Hub
         if: github.ref_type == 'tag' && github.repository == 'oshri1997/jenkins-parameter-studio'
