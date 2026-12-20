@@ -7,7 +7,7 @@ Build parameter forms for an existing Jenkins server. Drag fields onto the canva
 Run Studio on a machine with Docker. The application starts one container and connects to your Jenkins server through a profile you configure in the UI.
 
 ```sh
-docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.3
+docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.4
 ```
 
 Open [Jenkins Parameter Studio](http://localhost:8085). You can design and export forms before connecting a server.
@@ -71,7 +71,7 @@ To use an existing folder, choose **Browse folders**, enter the folder and selec
 1. Drag a parameter from the library onto the canvas and edit its settings under **Properties**.
 2. Drag the link icon from a source field to its dependent field. Open **Conditions** to combine comparisons with **AND** or **OR**.
 3. Check the rule label. **Jenkins form** identifies rules that Studio translates into sandboxed Groovy. **Simulation only** identifies behavior available in the preview.
-4. Open **Preview** to change inputs, check validation, reset the form, and inspect the submission payload. Jenkins resolves live Git references, credentials, and imported Groovy scripts on the build form.
+4. Open **Preview** to try the **Build with Parameters** form, check validation, and inspect simulated build values before creating the job. The preview applies the conditions exported to Jenkins. Select **Include Studio-only conditions** to test other rules. Use sample inputs for Git references and credentials. Jenkins resolves live values and runs Groovy on its build form.
 5. Select **Create job**, choose Freestyle or Pipeline, and optionally select a template. Check the destination folder and plugin requirements under **Review job**. New jobs start disabled.
 
 For example, add a **Choice** named `BUILD_TYPE` with the options `DEV`, `TAG`, and `BRANCH`. Add a **String** named `GIT_TAG`. Drag the link icon from `BUILD_TYPE` to `GIT_TAG` and choose **Show field** when `BUILD_TYPE` equals `TAG`. Test each option in **Preview**. On some Jenkins forms a hidden input keeps its label and submits an empty string.
@@ -130,14 +130,14 @@ The generated commands use a POSIX-compatible shell and local authentication fil
 
 GitHub Actions builds and smoke-tests Studio on pushes to `main` and pull requests targeting `main`. Pushing a Git tag publishes the Linux AMD64 Studio image to Docker Hub with the exact same tag. Choose a valid Docker tag and configure the `DOCKERHUB_TOKEN` repository secret with write access to the target repository.
 
-For example, to release a tested commit as `v1.0.4`, run the following commands.
+For example, to release a tested commit as `v1.0.5`, run the following commands.
 
 ```sh
-git tag v1.0.4
-git push origin v1.0.4
+git tag v1.0.5
+git push origin v1.0.5
 ```
 
-The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.4`. Use an explicit version when pulling an image.
+The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.5`. Use an explicit version when pulling an image.
 
 ## Verify a local installation
 

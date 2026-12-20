@@ -206,13 +206,15 @@ export const valueList = (value: string) =>
 export const refs = (p: Parameter) => [
   ...new Set([...p.refs, ...p.rules.flatMap((r) => r.tests.map((t) => t.field)).filter(Boolean)]),
 ];
+const referenceActions = ['show', 'hide', 'default', 'info'];
+const choiceActions = ['options', 'default'];
 export const supported = (p: Parameter, action: string) => {
   if (
     p.type === 'Reactive Reference' ||
-    (p.type === 'String' && ['show', 'hide', 'default', 'info'].includes(action))
+    (p.type === 'String' && p.rules.some((rule) => referenceActions.includes(rule.action)))
   )
-    return ['show', 'hide', 'default', 'info'].includes(action);
-  return ['Choice', 'Active Choices', 'Reactive'].includes(p.type) && ['options', 'default'].includes(action);
+    return referenceActions.includes(action);
+  return ['Choice', 'Active Choices', 'Reactive'].includes(p.type) && choiceActions.includes(action);
 };
 export const integrationFields: Partial<Record<Kind, (keyof Parameter)[]>> = {
   'Extended Choice': ['choiceType', 'multiSelectDelimiter', 'visibleItemCount', 'quoteValue'],
@@ -462,7 +464,7 @@ export function gitTest(source: Parameter, branch: boolean): Pick<Test, 'op' | '
   const pattern = source.tagPattern || releaseTags;
   return { op: 'regex', value: branch ? '^(?!(?:' + pattern + ')$).+' : pattern };
 }
-export function labRefs(p: Parameter) {
+export function sampleGitRefs(p: Parameter) {
   let list: string[] = [];
   try {
     const branchFilter = new RegExp('^(?:' + (p.branchFilter || '.*') + ')$');
@@ -585,7 +587,7 @@ type FieldState = {
   notes: string[];
   errors: string[];
 };
-export function simulate(parameters: Parameter[], inputs: Record<string, string>) {
+export function simulate(parameters: Parameter[], inputs: Record<string, string>, jenkinsForm = false) {
   const values: Record<string, string> = {},
     fields = new Map<string, FieldState>(),
     visiting = new Set<string>();
@@ -593,16 +595,18 @@ export function simulate(parameters: Parameter[], inputs: Record<string, string>
   function evaluate(p: Parameter) {
     if (fields.has(p.id) || visiting.has(p.id)) return;
     visiting.add(p.id);
-    refs(p).forEach((ref) => {
+    const rules = jenkinsForm ? p.rules.filter((r) => supported(p, r.action)) : p.rules;
+    refs({ ...p, rules }).forEach((ref) => {
       const source = byName.get(ref);
       if (source) evaluate(source);
     });
-    let visible = !p.rules.some((r) => r.action === 'show'),
+    let visible = !rules.some((r) => r.action === 'show'),
       options = p.options;
     let defaultValue = p.default || (p.type === 'Boolean' ? 'false' : '');
+    let context = '';
     const notes: string[] = [],
       patterns = p.type === 'Validating String' && p.regex ? [p.regex] : [];
-    for (const r of p.rules) {
+    for (const r of rules) {
       const matches =
         r.join === 'AND'
           ? r.tests.every((t) => testMatches(t, values))
@@ -612,8 +616,21 @@ export function simulate(parameters: Parameter[], inputs: Record<string, string>
       if (r.action === 'hide') visible = false;
       if (r.action === 'options') options = valueList(r.value);
       if (r.action === 'default') defaultValue = r.value;
-      if (r.action === 'info') notes.push(r.value);
+      if (r.action === 'info') {
+        if (jenkinsForm) context = r.value;
+        else notes.push(r.value);
+      }
       if (r.action === 'validate') patterns.push(r.value);
+    }
+    if (context) notes.push(context);
+    if (
+      jenkinsForm &&
+      p.type === 'Choice' &&
+      !p.filterable &&
+      !rules.length &&
+      options.includes(defaultValue)
+    ) {
+      options = [defaultValue, ...options.filter((option) => option !== defaultValue)];
     }
     let value =
       inputs[p.id] ?? (defaultValue || (isChoice(p.type) && !p.globalList ? (options[0] ?? '') : ''));
@@ -623,6 +640,7 @@ export function simulate(parameters: Parameter[], inputs: Record<string, string>
       !multipleChoice(p) &&
       !p.editable &&
       !p.globalList &&
+      !(p.script && !p.rules.some((r) => supported(p, r.action))) &&
       !options.includes(value)
     )
       value = options[0] ?? '';

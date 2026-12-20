@@ -1,4 +1,3 @@
-import { labRefs, type Parameter } from './model';
 import { PluginList, ServerCheck, type Inventory, type Report } from './Compatibility';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
@@ -7,6 +6,7 @@ import {
   ArrowUpRight,
   CircleAlert,
   Download,
+  Eye,
   Folder,
   GitBranch,
   Play,
@@ -15,12 +15,15 @@ import {
 } from 'lucide-react';
 import { Field } from './Editor';
 import {
+  actionLabels,
   api,
-  integrationFields,
   multipleChoice,
   isChoice,
+  sampleGitRefs,
   simulate,
+  supported,
   type Item,
+  type Parameter,
   type Profile,
   type Workspace,
 } from './model';
@@ -102,14 +105,59 @@ function levels(p: Parameter, inputs: Record<string, string>) {
     return { id, name, value, options, label: p.labels?.[i] || name };
   });
 }
-export function Preview({ workspace }: { workspace: Workspace }) {
+
+function runtimeHint(p: Parameter, git: boolean, customScript: boolean) {
+  if (git) return 'Jenkins loads refs from Git. Use a sample ref to test the form.';
+  if (p.type === 'Credentials')
+    return 'Jenkins lists credentials available to the build user. Use a sample ID.';
+  if (customScript || p.type === 'Imported XML')
+    return 'Jenkins renders this plugin field. Enter a sample value to test dependent fields.';
+  if (
+    p.globalList ||
+    [
+      'Run Parameter',
+      'Node',
+      'REST List Parameter',
+      'REST Multi List',
+      'Jira Issue Parameter',
+      'Jira Release Version',
+      'Copy Artifact Selector',
+      'Promoted Build',
+      'List Subversion Tags',
+      'Matrix Combinations',
+      'Artifact Repository',
+      'Tool Version',
+    ].includes(p.type)
+  )
+    return 'Jenkins resolves the available values at runtime. Enter a sample value here.';
+  if (['File', 'Stashed File', 'Base64 File'].includes(p.type)) return 'Only the file name is shown here.';
+  return '';
+}
+
+export function Preview({
+  workspace,
+  job,
+}: {
+  workspace: Workspace;
+  job?: { path: string; kind: string; template: string; back: () => void };
+}) {
   const [queries, setQueries] = useState<Record<string, string>>({});
   const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [studioRules, setStudioRules] = useState(false);
   const [result, setResult] = useState(false),
     [reset, setReset] = useState(0);
-  const fields = simulate(workspace.parameters, inputs);
-  const visible = workspace.parameters.filter((p) => fields.get(p.id)?.visible);
-  const hidden = workspace.parameters.filter((p) => !fields.get(p.id)?.visible);
+  const positions = new Map(workspace.groups.map((group, index) => [group, index]));
+  const position = (p: Parameter) => positions.get(p.group || '') ?? positions.size;
+  const parameters = [...workspace.parameters].sort((a, b) => position(a) - position(b));
+  const studioOnly = parameters.flatMap((p) => {
+    const actions = [
+      ...new Set(p.rules.filter((r) => !supported(p, r.action)).map((r) => actionLabels[r.action])),
+    ];
+    return actions.length ? [{ id: p.id, name: p.name, actions }] : [];
+  });
+  const fields = simulate(parameters, inputs, !studioRules);
+  const visible = parameters.filter((p) => fields.get(p.id)?.visible);
+  const hidden = parameters.filter((p) => !fields.get(p.id)?.visible);
   const payload = Object.fromEntries(
     visible
       .filter((p) => !['Parameter Separator', 'Multiselect Parameter'].includes(p.type))
@@ -133,8 +181,18 @@ export function Preview({ workspace }: { workspace: Workspace }) {
   return (
     <>
       <div className="dialog-content preview-layout">
-        <div>
-          <p className="muted">Change values to see which fields the conditions reveal.</p>
+        <div className="preview-form">
+          <div className="preview-form-header">
+            {job && <p className="muted">Build with Parameters</p>}
+            <h3>{job?.path || workspace.title || 'Untitled job'}</h3>
+            <p className="muted">
+              {job ? `${job.kind} job preview` : 'Try input values before creating the job.'}
+            </p>
+            {job?.template && <p className="muted">Template · {job.template}</p>}
+          </div>
+          {!visible.some((p) => p.type !== 'Hidden Parameter') && (
+            <p className="muted preview-empty">No fields are visible with these values.</p>
+          )}
           {visible.map((p) => {
             const field = fields.get(p.id)!;
             if (p.type === 'Hidden Parameter') return null;
@@ -164,12 +222,13 @@ export function Preview({ workspace }: { workspace: Workspace }) {
                   ))}
                 </div>
               );
-            const lab =
-              ['Git Parameter', 'List Git Branches'].includes(p.type) &&
-              p.gitUrl === 'git://127.0.0.1/demo.git';
+            const git = ['Git Parameter', 'List Git Branches'].includes(p.type);
+            const lab = git && p.gitUrl === 'git://127.0.0.1/demo.git';
+            const scripted = !!p.script && !p.rules.some((r) => supported(p, r.action));
+            const hint = runtimeHint(p, git, scripted);
             const searchable = lab ? p.quickFilter !== false : !!p.filterable;
             const query = queries[p.id] || '';
-            const options = lab ? labRefs(p) : field.options;
+            const options = git ? sampleGitRefs(p) : field.options;
             const filtered =
               searchable && query.length >= (lab ? 1 : (p.filterLength ?? 1))
                 ? options.filter((v) => v.toLowerCase().includes(query.toLowerCase()))
@@ -178,6 +237,42 @@ export function Preview({ workspace }: { workspace: Workspace }) {
               setInputs({ ...inputs, [p.id]: value });
               setResult(false);
             };
+            const checkboxList = p.type === 'Extended Choice' && p.choiceType === 'PT_CHECKBOX';
+            const radioList = p.type === 'Extended Choice' && p.choiceType === 'PT_RADIO';
+            if (checkboxList || radioList) {
+              const delimiter = p.multiSelectDelimiter || ',';
+              const selected = checkboxList ? field.value.split(delimiter) : [field.value];
+              return (
+                <div className="preview-field" key={p.id}>
+                  <fieldset className="preview-choice-list">
+                    <legend>{p.name}</legend>
+                    {p.description && <p className="muted">{p.description}</p>}
+                    {options.map((option, index) => (
+                      <label className="checkline" key={index}>
+                        <input
+                          type={checkboxList ? 'checkbox' : 'radio'}
+                          name={p.id}
+                          checked={selected.includes(option)}
+                          onChange={(e) => {
+                            if (radioList) change(option);
+                            else
+                              change(
+                                options
+                                  .filter((value) =>
+                                    value === option ? e.target.checked : selected.includes(value),
+                                  )
+                                  .join(delimiter),
+                              );
+                          }}
+                        />
+                        {option}
+                      </label>
+                    ))}
+                  </fieldset>
+                  {result && <Notices messages={field.errors} />}
+                </div>
+              );
+            }
             return (
               <div className="preview-field" key={`${p.id}-${reset}`}>
                 {searchable && (
@@ -194,18 +289,7 @@ export function Preview({ workspace }: { workspace: Workspace }) {
                     </small>
                   </div>
                 )}
-                <Field
-                  label={p.name}
-                  hint={
-                    (p.type in integrationFields &&
-                      !['Extended Choice', 'Non-Stored Password'].includes(p.type)) ||
-                    p.type === 'Run Parameter' ||
-                    p.globalList ||
-                    (p.type === 'List Git Branches' && !lab)
-                      ? 'Sample input only. Jenkins loads live values at build time.'
-                      : p.description
-                  }
-                >
+                <Field label={p.name} hint={p.description}>
                   {lab ? (
                     <select value={field.value} onChange={(e) => change(e.target.value)}>
                       <option value="">Choose a sample ref</option>
@@ -213,6 +297,22 @@ export function Preview({ workspace }: { workspace: Workspace }) {
                         <option key={ref}>{ref}</option>
                       ))}
                     </select>
+                  ) : git ||
+                    p.type === 'Editable Choice' ||
+                    (p.type === 'Extensible Choice' && p.editable) ? (
+                    <>
+                      <input
+                        list={`options-${p.id}`}
+                        value={field.value}
+                        placeholder={git ? 'Enter or select a sample ref' : undefined}
+                        onChange={(e) => change(e.target.value)}
+                      />
+                      <datalist id={`options-${p.id}`}>
+                        {filtered.map((o, i) => (
+                          <option key={i} value={o} />
+                        ))}
+                      </datalist>
+                    </>
                   ) : multipleChoice(p) ? (
                     <select
                       multiple
@@ -229,7 +329,7 @@ export function Preview({ workspace }: { workspace: Workspace }) {
                         <option key={o}>{o}</option>
                       ))}
                     </select>
-                  ) : isChoice(p.type) && p.type !== 'Editable Choice' && !p.editable && !p.globalList ? (
+                  ) : isChoice(p.type) && !p.globalList && !scripted ? (
                     <select
                       value={filtered.includes(field.value) ? field.value : ''}
                       onChange={(e) => change(e.target.value)}
@@ -243,19 +343,6 @@ export function Preview({ workspace }: { workspace: Workspace }) {
                         <option key={i}>{o}</option>
                       ))}
                     </select>
-                  ) : p.type === 'Editable Choice' ? (
-                    <>
-                      <input
-                        list={`options-${p.id}`}
-                        value={field.value}
-                        onChange={(e) => change(e.target.value)}
-                      />
-                      <datalist id={`options-${p.id}`}>
-                        {filtered.map((o, i) => (
-                          <option key={i} value={o} />
-                        ))}
-                      </datalist>
-                    </>
                   ) : p.type === 'Boolean' ? (
                     <input
                       type="checkbox"
@@ -274,6 +361,7 @@ export function Preview({ workspace }: { workspace: Workspace }) {
                     />
                   )}
                 </Field>
+                {hint && <p className="muted">{hint}</p>}
                 {field.notes.map((note, i) => (
                   <p key={i} className="muted">
                     {note}
@@ -285,30 +373,59 @@ export function Preview({ workspace }: { workspace: Workspace }) {
           })}
         </div>
         <aside className="preview-output">
-          <h3>Values to send</h3>
+          <h3>Simulated build values</h3>
           <pre>{JSON.stringify(payload, null, 2)}</pre>
           {hidden.length > 0 && (
             <>
-              <h3>Hidden in Studio</h3>
+              <h3>Hidden inputs</h3>
               <div className="hidden-list">
                 {hidden.map((p) => (
                   <code key={p.id}>{p.name}</code>
                 ))}
               </div>
+              {!studioRules && (
+                <p>Jenkins may keep the field label or submit an empty value for a hidden input.</p>
+              )}
             </>
           )}
-          <p>
-            Depending on the Jenkins configuration, hidden text fields may keep their labels and submit an
-            empty string. Custom Groovy, SCM and credential options are resolved by Jenkins.
-          </p>
-          {result && (
-            <span className="badge green-badge">
-              {visible.some((p) => fields.get(p.id)!.errors.length) ? 'Validation errors' : 'Values checked'}
-            </span>
+          {studioOnly.length > 0 && (
+            <div className="preview-rules">
+              <label className="checkline">
+                <input
+                  type="checkbox"
+                  checked={studioRules}
+                  onChange={(e) => {
+                    setStudioRules(e.target.checked);
+                    setResult(false);
+                  }}
+                />
+                Include Studio-only conditions
+              </label>
+              <ul>
+                {studioOnly.map(({ id, name, actions }) => (
+                  <li key={id}>
+                    <code>{name}</code> · {actions.join(', ')}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
+          {result && (
+            <p role="status">
+              {visible.some((p) => fields.get(p.id)!.errors.length)
+                ? 'Some inputs failed validation.'
+                : 'Preview inputs passed local validation.'}
+            </p>
+          )}
+          <p>Simulating checks the form locally. Build steps run in Jenkins after job creation.</p>
         </aside>
       </div>
-      <div className="dialog-footer">
+      <div className="dialog-footer preview-actions">
+        {job && (
+          <button className="button secondary" onClick={job.back}>
+            <ArrowLeft size={15} /> Back to job
+          </button>
+        )}
         <button
           className="button secondary"
           onClick={() => {
@@ -321,7 +438,7 @@ export function Preview({ workspace }: { workspace: Workspace }) {
           <RotateCcw size={15} /> Reset
         </button>
         <button className="button primary" onClick={() => setResult(true)}>
-          <Play size={15} /> Check values
+          <Play size={15} /> Simulate build
         </button>
       </div>
     </>
@@ -662,6 +779,7 @@ export function Wizard({
     [browse, setBrowse] = useState(''),
     [step, setStep] = useState(1);
   const [confirmed, setConfirmed] = useState(false),
+    [showPreview, setShowPreview] = useState(false),
     [diff, setDiff] = useState(''),
     [rev, setRev] = useState(''),
     [busy, setBusy] = useState(false);
@@ -764,6 +882,9 @@ export function Wizard({
       setBusy(false);
     }
   };
+  if (showPreview) {
+    return <Preview workspace={body} job={{ path, kind, template, back: () => setShowPreview(false) }} />;
+  }
   return (
     <>
       <div className="dialog-content wizard-content">
@@ -967,6 +1088,11 @@ export function Wizard({
         <Notices messages={messages} />
       </div>
       <div className="dialog-footer">
+        {mode === 'create' && (
+          <button className="button secondary" disabled={busy} onClick={() => setShowPreview(true)}>
+            <Eye size={16} /> Preview build form
+          </button>
+        )}
         {step === 1 ? (
           <>
             <button className="button secondary" onClick={close}>

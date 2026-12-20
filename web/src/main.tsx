@@ -503,7 +503,7 @@ function App() {
         </Dialog>
       )}
       {modal === 'preview' && (
-        <Dialog title="Build parameter preview" label="Simulation" close={close} wide>
+        <Dialog title="Build with Parameters" label="Jenkins preview" close={close} wide>
           <Preview workspace={workspace} />
         </Dialog>
       )}
