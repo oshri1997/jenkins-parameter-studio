@@ -651,8 +651,11 @@ export function Wizard({
   close: () => void;
 }) {
   const checkout = workspace.parameters.find((p) => p.type === 'Git Parameter' && p.gitUrl);
+  const title = workspace.title.trim();
+  const defaultJobName =
+    /["?*/\\%!@#$^&|<>[\]:;\p{Cc}]/u.test(title) || title === '.' || title === '..' ? '' : title;
   const [profile, setProfile] = useState(selected),
-    [path, setPath] = useState(mode === 'update' ? importedPath : ''),
+    [path, setPath] = useState(mode === 'update' ? importedPath : defaultJobName),
     [kind, setKind] = useState(checkout ? 'Freestyle' : 'Pipeline');
   const [template, setTemplate] = useState(''),
     [folders, setFolders] = useState(false),
@@ -815,7 +818,14 @@ export function Wizard({
               </Field>
             )}
             <div className="inline-controls">
-              <Field label="Job path" hint="Separate nested folders with a slash.">
+              <Field
+                label="Job path"
+                hint={
+                  mode === 'create' && defaultJobName
+                    ? 'Starts with the design title. Edit the name or browse for a folder.'
+                    : 'Separate nested folders with a slash.'
+                }
+              >
                 <input
                   className="mono"
                   value={path}
@@ -835,11 +845,14 @@ export function Wizard({
               <Browser
                 profile={profile}
                 foldersOnly={mode === 'create'}
-                pick={(p) => {
+                pick={(selectedPath) => {
                   setOverrides({});
-                  const name = path.trim().split('/').at(-1) || '';
-                  const job = path.replace(/^\/+/, '') === p ? '' : name;
-                  setPath(mode === 'create' ? (p ? p + '/' : '') + job : p);
+                  if (mode === 'create') {
+                    const name = path.trim().split('/').at(-1)?.trim() || defaultJobName;
+                    setPath(selectedPath ? `${selectedPath}/${name}` : name);
+                  } else {
+                    setPath(selectedPath);
+                  }
                   setBrowse('');
                 }}
               />

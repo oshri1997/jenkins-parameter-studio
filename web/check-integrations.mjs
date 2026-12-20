@@ -9,7 +9,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   const button = (name) => page.getByRole('button', { name, exact: true });
   await page.route('**/api/workspace', (r) =>
-    r.fulfill({ json: { title: 'Demo', parameters: [], groups: [] } }),
+    r.fulfill({ json: { title: 'test-v1', parameters: [], groups: [] } }),
   );
   await page.route('**/api/profiles', (r) =>
     r.fulfill({ json: [{ id: 1, name: 'Lab', url: 'https://example.org', username: 'test' }] }),
@@ -41,15 +41,22 @@ try {
   await button('Create job').click();
   assert.equal(await page.getByLabel('Create missing folders').isChecked(), false);
   const path = page.getByLabel(/Job path/);
-  for (const name of ['', 'build']) {
-    await path.fill(name);
+  assert.equal(await path.inputValue(), 'test-v1');
+  for (const [input, name] of [
+    ['test-v1', 'test-v1'],
+    ['', 'test-v1'],
+    ['other/', 'test-v1'],
+    ['build', 'build'],
+    ['team', 'team'],
+  ]) {
+    await path.fill(input);
     await button('Browse folders').click();
     await button('team').waitFor();
     assert.equal(await button('org').count(), 0);
     await button('team').click();
     await button('Use folder').click();
     assert.equal(await path.inputValue(), 'team/' + name);
-    assert.equal(await button('Review job').isDisabled(), !name);
+    assert.equal(await button('Review job').isEnabled(), true);
   }
   assert.deepEqual(errors, []);
   console.log('Inspector, preview and folder checks passed');
