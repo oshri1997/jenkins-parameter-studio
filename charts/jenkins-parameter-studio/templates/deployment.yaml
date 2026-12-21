@@ -1,0 +1,120 @@
+{{- if and .Values.jenkinsCA.configMapName .Values.jenkinsCA.secretName }}
+{{- fail "Set only one of jenkinsCA.configMapName and jenkinsCA.secretName" }}
+{{- end }}
+{{- $customCA := or .Values.jenkinsCA.configMapName .Values.jenkinsCA.secretName }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "studio.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "studio.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "studio.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: studio
+          image: {{ printf "%s:%s" .Values.image.repository (default (printf "v%s" .Chart.AppVersion) .Values.image.tag) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8085
+              protocol: TCP
+          env:
+            - name: STUDIO_DB
+              value: /data/studio.db
+            - name: STUDIO_ACCESS
+              value: password
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            {{- with .Values.auth.existingSecret }}
+            - name: STUDIO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: {{ $.Values.auth.key | quote }}
+            {{- end }}
+            {{- if $customCA }}
+            - name: STUDIO_CA_BUNDLE
+              value: /certs/jenkins-ca.pem
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            {{- if $customCA }}
+            - name: jenkins-ca
+              mountPath: /certs
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-data" .Release.Name) .Values.persistence.existingClaim | quote }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+        {{- if $customCA }}
+        - name: jenkins-ca
+          {{- if .Values.jenkinsCA.configMapName }}
+          configMap:
+            name: {{ .Values.jenkinsCA.configMapName | quote }}
+          {{- else }}
+          secret:
+            secretName: {{ .Values.jenkinsCA.secretName | quote }}
+          {{- end }}
+            items:
+              - key: {{ .Values.jenkinsCA.key | quote }}
+                path: jenkins-ca.pem
+        {{- end }}

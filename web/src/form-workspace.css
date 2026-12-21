@@ -1,0 +1,444 @@
+.form-workspace {
+  --workspace-bg: #f6f3fa;
+  --workspace-panel: #fff;
+  --workspace-input: #fff;
+  --workspace-tint: #f8f4fc;
+  --workspace-border: #e3daed;
+  --workspace-accent: #6845a6;
+  --workspace-accent-ink: #fff;
+  --workspace-accent-soft: #efe7fa;
+  --workspace-accent-text: #5a388d;
+  --workspace-quiet: #6d607d;
+  --ink: #261b33;
+  --muted: var(--workspace-quiet);
+  --line: var(--workspace-border);
+  --paper: var(--workspace-panel);
+  background: var(--workspace-bg);
+  color: var(--ink);
+}
+
+[data-theme='dark'] .form-workspace {
+  --workspace-bg: #17131e;
+  --workspace-panel: #201a2a;
+  --workspace-input: #1a1523;
+  --workspace-tint: #251e31;
+  --workspace-border: #3c304a;
+  --workspace-accent: #bca0ee;
+  --workspace-accent-ink: #231734;
+  --workspace-accent-soft: #332543;
+  --workspace-accent-text: #d8bef9;
+  --workspace-quiet: #b7a9c7;
+  --ink: #f2edf9;
+  --green: #a2dfc2;
+}
+
+.form-workspace .topbar {
+  min-height: 64px;
+  height: auto;
+  padding: 12px clamp(18px, 4vw, 58px);
+  background: var(--workspace-panel);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.form-workspace .brand-mark {
+  width: 34px;
+  height: 34px;
+  color: var(--workspace-accent-text);
+  background: var(--workspace-accent-soft);
+}
+.form-workspace .brand strong {
+  font-size: 15px;
+  letter-spacing: -0.35px;
+}
+.form-workspace .theme-select,
+.form-workspace .top-link {
+  color: var(--muted);
+}
+.form-workspace .theme-select {
+  border-color: var(--line);
+}
+.form-workspace .theme-select select {
+  background: var(--workspace-panel);
+}
+.form-workspace .top-link:hover {
+  background: var(--workspace-tint);
+}
+.form-workspace .design-page {
+  width: min(100%, 1160px);
+  align-self: center;
+  padding: 24px clamp(16px, 4vw, 42px) 21px;
+}
+.form-workspace .project-bar {
+  background: transparent;
+  border: 0;
+  padding: 0 0 14px;
+  align-items: end;
+}
+.form-workspace .crumb,
+.form-workspace .crumb span {
+  color: var(--muted);
+}
+.form-workspace .project-info > input {
+  font-size: clamp(26px, 4vw, 40px);
+  letter-spacing: -0.045em;
+  width: min(58vw, 560px);
+  padding: 3px;
+  margin-top: 4px;
+}
+.form-workspace .button.primary {
+  background: var(--workspace-accent);
+  color: var(--workspace-accent-ink);
+  border-color: var(--workspace-accent);
+}
+.form-workspace .button.primary:hover {
+  filter: brightness(1.08);
+}
+.form-workspace .workbench {
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
+  grid-template-areas: 'editor tools';
+  align-items: start;
+  gap: 20px;
+  min-height: 0;
+}
+.form-workspace .canvas {
+  grid-area: editor;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--workspace-panel);
+  min-width: 0;
+}
+.form-workspace .canvas-top {
+  min-height: 48px;
+  height: auto;
+  border-radius: 12px 12px 0 0;
+  padding: 0 16px;
+  background: var(--workspace-panel);
+  border-color: var(--line);
+  flex-wrap: wrap;
+}
+.form-workspace .canvas-top .tabs {
+  height: 47px;
+  gap: 16px;
+}
+.form-workspace .tabs button.selected {
+  color: var(--workspace-accent-text);
+  border-color: var(--workspace-accent);
+}
+.form-workspace .canvas-body {
+  padding: 15px 19px 14px;
+  background-image: none;
+}
+.form-workspace .filter-row {
+  margin-bottom: 16px;
+}
+.form-workspace .filter-row .search {
+  flex: 1;
+}
+.form-workspace .canvas-heading {
+  margin: 0 0 12px;
+  align-items: center;
+}
+.form-workspace .canvas-heading h2 {
+  font-size: 18px;
+}
+.form-workspace .canvas-heading > span {
+  background: transparent;
+  color: var(--muted);
+  padding: 0;
+}
+.form-workspace .group {
+  background: var(--workspace-panel);
+  border-color: var(--line);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  padding: 0;
+  overflow: hidden;
+}
+.form-workspace .group-title {
+  background: var(--workspace-tint);
+  padding: 0 10px;
+  height: 34px;
+}
+.form-workspace .field-card {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr) minmax(0, auto) 29px 29px;
+  align-items: start;
+  gap: 6px;
+  background: var(--workspace-panel);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  margin: 0;
+  padding: 7px 10px;
+  min-height: 0;
+  box-shadow: none;
+}
+.form-workspace .field-card.current {
+  background: var(--workspace-tint);
+}
+.form-workspace .field-card.link-target {
+  box-shadow: inset 2px 0 var(--workspace-accent);
+}
+.form-workspace .field-main {
+  min-width: 0;
+}
+.form-workspace .card-select {
+  width: 100%;
+  gap: 8px;
+  padding: 1px 0 5px;
+}
+.form-workspace .card-label strong {
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.form-workspace .card-label span {
+  margin-top: 2px;
+}
+.form-workspace .field-card .type-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent-text);
+}
+.form-workspace .settings-chevron {
+  margin-left: auto;
+  color: var(--muted);
+}
+.form-workspace .card-select[aria-expanded='true'] .settings-chevron {
+  transform: rotate(180deg);
+}
+.form-workspace .grip {
+  padding-top: 6px;
+}
+.form-workspace .card-badges {
+  min-width: 0;
+  max-width: 135px;
+  padding-top: 4px;
+}
+.form-workspace .card-badges .rule-badge {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-color: var(--line);
+  background: var(--workspace-tint);
+  color: var(--muted);
+}
+.form-workspace .card-badges .rule-badge svg {
+  display: inline;
+  vertical-align: -2px;
+}
+.form-workspace .field-card > :is(.link-handle, .danger) {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+}
+.form-workspace .field-card > :is(.link-handle, .danger):hover {
+  background: var(--workspace-accent-soft);
+}
+.form-workspace .field-description {
+  color: var(--muted);
+  font-size: 11px;
+  padding: 2px 0 1px;
+}
+.form-workspace .quick-default:empty {
+  display: none;
+}
+.form-workspace .quick-default :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 9px;
+  background: var(--workspace-input);
+  color: var(--ink);
+  font-size: 12px;
+}
+.form-workspace .inline-settings {
+  grid-column: 1 / -1;
+  padding: 4px 0 0;
+}
+.form-workspace .inline-settings .inspector {
+  background: var(--workspace-panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.form-workspace .inline-settings .inspector-title {
+  display: none;
+}
+.form-workspace .dropzone {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--line);
+  min-height: 36px;
+}
+.form-workspace .dropzone:hover {
+  background: var(--workspace-tint);
+  color: var(--ink);
+}
+.form-workspace .build-actions {
+  grid-area: tools;
+  min-width: 0;
+  position: sticky;
+  top: 14px;
+}
+.form-workspace .add-input {
+  padding: 15px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--workspace-panel);
+  display: grid;
+  gap: 10px;
+}
+.form-workspace .add-input h2 {
+  font-size: 16px;
+  margin: 1px 0 2px;
+}
+.form-workspace .add-input summary {
+  cursor: pointer;
+  list-style: none;
+  width: 100%;
+  justify-content: start;
+}
+.form-workspace .add-input summary::-webkit-details-marker {
+  display: none;
+}
+.form-workspace .add-input summary svg:last-child {
+  margin-left: auto;
+}
+.form-workspace .parameter-type-picker[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.form-workspace .parameter-type-picker .library {
+  padding: 0 2px 5px;
+  border: 0;
+  margin-top: 10px;
+  max-height: min(52vh, 445px);
+  overflow: auto;
+}
+.form-workspace .parameter-type-picker .side-heading {
+  display: none;
+}
+.form-workspace .library .search {
+  margin-bottom: 9px;
+}
+.form-workspace .library-item {
+  min-height: 32px;
+}
+.form-workspace .add-input .from-text {
+  justify-content: start;
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent-text);
+  border-color: var(--line);
+}
+.form-workspace .design-actions {
+  display: grid;
+  gap: 3px;
+  padding: 11px 13px;
+}
+.form-workspace .design-actions .text-button {
+  color: var(--muted);
+  min-height: 32px;
+}
+.form-workspace .design-actions .text-button:hover {
+  color: var(--workspace-accent-text);
+}
+.form-workspace .statusbar {
+  background: transparent;
+  color: var(--muted);
+  padding: 0;
+  margin-top: 10px;
+  border: 0;
+}
+.form-workspace :is(input, textarea, select, button, summary, [tabindex]):focus-visible {
+  outline-color: var(--workspace-accent);
+}
+
+[data-theme='dark'] .form-workspace :is(.project-bar, .statusbar, .dropzone) {
+  background: transparent;
+}
+[data-theme='dark'] .form-workspace .canvas-top {
+  background: var(--workspace-panel);
+}
+[data-theme='dark'] .form-workspace :is(.filter-row .search, .quick-default input, .quick-default select) {
+  background: var(--workspace-input);
+}
+[data-theme='dark'] .form-workspace .quick-default input::placeholder {
+  color: var(--muted);
+}
+[data-theme='dark'] .form-workspace .canvas-heading > span {
+  background: transparent;
+  color: var(--muted);
+}
+[data-theme='dark'] .form-workspace .card-badges .rule-badge {
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent-text);
+  border-color: var(--line);
+}
+[data-theme='dark'] .form-workspace .field-card .danger,
+[data-theme='dark'] .form-workspace .design-actions .text-button {
+  color: var(--muted);
+}
+[data-theme='dark'] .form-workspace .design-actions .text-button:hover,
+[data-theme='dark'] .form-workspace .field-card .danger:hover {
+  color: var(--workspace-accent-text);
+}
+
+@media (max-width: 760px) {
+  .form-workspace .workbench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'tools' 'editor';
+    gap: 14px;
+  }
+  .form-workspace .build-actions {
+    position: static;
+  }
+  .form-workspace .add-input {
+    grid-template-columns: 1fr 1fr;
+  }
+  .form-workspace .add-input h2 {
+    grid-column: 1 / -1;
+  }
+  .form-workspace .add-input .button {
+    align-self: start;
+  }
+  .form-workspace .design-actions {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 12px;
+    padding-left: 2px;
+  }
+  .form-workspace .design-page {
+    padding-top: 18px;
+  }
+  .form-workspace .canvas-body {
+    padding: 11px;
+  }
+}
+@media (max-width: 450px) {
+  .form-workspace .field-card {
+    grid-template-columns: 16px minmax(0, 1fr) 26px 26px;
+    padding-inline: 7px;
+  }
+  .form-workspace .card-badges {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 0;
+  }
+  .form-workspace .card-badges:empty {
+    display: none;
+  }
+  .form-workspace .canvas-top .tabs {
+    gap: 10px;
+  }
+  .form-workspace .canvas-top {
+    padding: 0 9px 4px;
+  }
+}

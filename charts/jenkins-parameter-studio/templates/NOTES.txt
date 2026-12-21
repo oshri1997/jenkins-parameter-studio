@@ -1,0 +1,12 @@
+Connect from your workstation:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }} 8085:{{ .Values.service.port }}
+
+Open http://localhost:8085 and sign in as studio.
+{{- if .Values.auth.existingSecret }}
+Use the password from the configured Kubernetes Secret.
+{{- else }}
+Read the generated password after the pod is running:
+
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ .Release.Name }} -- cat /data/.studio-password
+{{- end }}

@@ -1,0 +1,39 @@
+image:
+  repository: docker.io/oshri1997/jenkins-parameter-studio
+  # Defaults to v followed by the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+service:
+  port: 8085
+
+persistence:
+  enabled: true
+  size: 1Gi
+  # An empty value uses the cluster's default StorageClass.
+  storageClass: ""
+  existingClaim: ""
+
+auth:
+  # Leave empty to generate the Studio password in /data on first start.
+  existingSecret: ""
+  key: password
+
+jenkinsCA:
+  # Reference one existing object in the release namespace.
+  configMapName: ""
+  secretName: ""
+  key: ca.pem
+
+nodeSelector:
+  kubernetes.io/arch: amd64
+  kubernetes.io/os: linux
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi

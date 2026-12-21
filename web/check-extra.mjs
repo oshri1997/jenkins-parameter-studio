@@ -49,6 +49,7 @@ try {
   await btn('Close dialog').click();
   await btn('New design').click();
   await btn('Start empty').click();
+  await page.locator('.parameter-type-picker > summary').click();
   await page.getByText(/types detected in Jenkins/).waitFor();
   assert.equal(await page.locator('.library-item small').count(), 0);
   await btn('Parameter Separator').click();

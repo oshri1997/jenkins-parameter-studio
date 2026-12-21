@@ -1,0 +1,9 @@
+apiVersion: v2
+name: jenkins-parameter-studio
+description: A parameter editor and build form preview for an existing Jenkins server.
+type: application
+version: 1.0.6
+appVersion: "1.0.6"
+home: https://github.com/oshri1997/jenkins-parameter-studio
+sources:
+  - https://github.com/oshri1997/jenkins-parameter-studio

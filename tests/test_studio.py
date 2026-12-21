@@ -5,12 +5,29 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import httpx
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from studio import main, extra, compatibility, parameters as xml
-from studio.access import studio_password
+from studio.access import protect_studio, studio_password
 
 
 class StudioTests(unittest.TestCase):
+    def test_local_access_checks_host_and_origin_without_password(self):
+        app = FastAPI()
+        app.middleware('http')(protect_studio(None))
+
+        @app.api_route('/api/workspace', methods=['GET', 'PUT'])
+        def workspace():
+            return {'ok': True}
+
+        with TestClient(app, base_url='http://localhost:8085') as client:
+            self.assertEqual(client.get('/api/workspace').status_code, 200)
+            self.assertEqual(client.get('/api/workspace', headers={'Host': 'other.example'}).status_code, 403)
+            self.assertEqual(client.get('/api/workspace', headers={'X-Forwarded-Host': 'other.example'}).status_code, 403)
+            self.assertEqual(client.get('/api/workspace', headers={'Sec-Fetch-Site': 'cross-site'}).status_code, 403)
+            self.assertEqual(client.put('/api/workspace', headers={'Origin': 'http://localhost:4000'}).status_code, 403)
+            self.assertEqual(client.put('/api/workspace', headers={'Origin': 'http://localhost:8085'}).status_code, 200)
+
     def test_studio_password_persists(self):
         with TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
             path = Path(directory)

@@ -9,6 +9,7 @@ services:
     ports:
       - "127.0.0.1:${STUDIO_PORT:-8085}:8085"
     environment:
+      STUDIO_ACCESS: ${STUDIO_ACCESS:-local}
       STUDIO_CA_BUNDLE: ${STUDIO_CA_BUNDLE:-}
       STUDIO_DB: /data/studio.db
     volumes:

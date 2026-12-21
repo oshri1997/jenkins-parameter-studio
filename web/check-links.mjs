@@ -32,6 +32,7 @@ try {
   await page.getByText('Saved locally').waitFor();
   await btn('New design').click();
   await btn('Start empty').click();
+  await page.locator('.parameter-type-picker > summary').click();
   await page.getByText(/types detected in Jenkins/).waitFor();
   await btn('Choice').dragTo(page.locator('.dropzone'));
   await page.getByLabel('Parameter name').fill('ENVIRONMENT');

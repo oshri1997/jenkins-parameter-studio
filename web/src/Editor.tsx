@@ -7,6 +7,7 @@ import {
   ChevronDown,
   CircleHelp,
   Copy,
+  Eye,
   GitBranch,
   GripVertical,
   Layers3,
@@ -49,6 +50,69 @@ const tiers = [
   ['Extended & integration parameters', Object.keys(integrationFields)],
 ] as const;
 export const iconFor = (kind: Kind) => catalog[kind as keyof typeof catalog] || Layers3;
+
+function QuickDefault({ p, update }: { p: Parameter; update: (change: Partial<Parameter>) => void }) {
+  const label = `Default for ${p.name || 'unnamed parameter'}`;
+  if (p.type === 'Boolean') {
+    return (
+      <select
+        aria-label={label}
+        value={p.default || 'false'}
+        onChange={(e) => update({ default: e.target.value })}
+      >
+        <option>false</option>
+        <option>true</option>
+      </select>
+    );
+  }
+  if (p.type === 'Choice' && p.options.some(Boolean)) {
+    return (
+      <select
+        aria-label={label}
+        value={p.default || p.options.find(Boolean)}
+        onChange={(e) => {
+          const value = e.target.value;
+          update({ default: value, options: [value, ...p.options.filter((option) => option !== value)] });
+        }}
+      >
+        {p.options.filter(Boolean).map((option, index) => (
+          <option key={index}>{option}</option>
+        ))}
+      </select>
+    );
+  }
+  if (
+    [
+      'String',
+      'Validating String',
+      'Git Parameter',
+      'List Git Branches',
+      'Label',
+      'Editable Choice',
+    ].includes(p.type)
+  ) {
+    return (
+      <input
+        aria-label={label}
+        value={p.default}
+        placeholder="Set default value"
+        onChange={(e) => update({ default: e.target.value })}
+      />
+    );
+  }
+  if (p.type === 'Multi-line String') {
+    return (
+      <textarea
+        aria-label={label}
+        rows={2}
+        value={p.default}
+        placeholder="Set default value"
+        onChange={(e) => update({ default: e.target.value })}
+      />
+    );
+  }
+  return null;
+}
 
 export function Library({
   add,
@@ -169,6 +233,11 @@ export function Canvas({
   addGroup,
   renameGroup,
   removeGroup,
+  view,
+  setView,
+  preview,
+  settings,
+  changeDefault,
 }: {
   removeField: (p: Parameter) => void;
   sourceId: string;
@@ -183,8 +252,12 @@ export function Canvas({
   addGroup: () => void;
   renameGroup: (old: string, value: string) => void;
   removeGroup: (name: string) => void;
+  view: 'canvas' | 'dependencies';
+  setView: (view: 'canvas' | 'dependencies') => void;
+  preview: () => void;
+  settings?: ReactNode;
+  changeDefault: (id: string, value: Partial<Parameter>) => void;
 }) {
-  const [view, setView] = useState<'canvas' | 'dependencies'>('canvas');
   const [query, setQuery] = useState('');
   const [linked, setLinked] = useState(false);
   const term = query.trim().toLowerCase();
@@ -227,13 +300,16 @@ export function Canvas({
       <div className="canvas-top">
         <div className="tabs" aria-label="Canvas views">
           <button onClick={() => setView('canvas')} className={view === 'canvas' ? 'selected' : ''}>
-            <Layers3 size={16} /> Canvas
+            <Layers3 size={16} /> Edit form
           </button>
           <button
             onClick={() => setView('dependencies')}
             className={view === 'dependencies' ? 'selected' : ''}
           >
             <GitBranch size={16} /> Dependencies
+          </button>
+          <button onClick={preview}>
+            <Eye size={16} /> Preview
           </button>
         </div>
         <button className="button secondary small" onClick={addGroup}>
@@ -273,8 +349,7 @@ export function Canvas({
           <>
             <div className="canvas-heading">
               <div>
-                <h2>Parameters</h2>
-                <p>Drag the grip to reorder. Drag the link icon onto another field to set a condition.</p>
+                <h2>Build parameters</h2>
               </div>
               <span>
                 {parameters.length} {parameters.length === 1 ? 'field' : 'fields'}
@@ -331,6 +406,15 @@ export function Canvas({
                     .map((p) => {
                       const Icon = iconFor(p.type),
                         dependencies = refs(p);
+                      const [rule] = p.rules;
+                      const visibleWhen =
+                        p.rules.length === 1 &&
+                        rule.action === 'show' &&
+                        rule.tests.length === 1 &&
+                        rule.tests[0].op === 'eq' &&
+                        supported(p, 'show')
+                          ? rule.tests[0]
+                          : undefined;
                       return (
                         <div
                           className={`field-card ${p.id === selected ? 'current' : ''} ${source && source.id !== p.id ? 'link-target' : ''}`}
@@ -349,30 +433,42 @@ export function Canvas({
                           >
                             <GripVertical size={17} />
                           </span>
-                          <button
-                            aria-pressed={p.id === selected}
-                            className="card-select"
-                            onClick={() => (source ? link(source.id, p.id) : select(p.id))}
-                          >
-                            <span className={`type-icon ${p.type === 'Choice' ? 'choice-icon' : ''}`}>
-                              <Icon size={19} />
-                            </span>
-                            <span className="card-label">
-                              <strong>{p.name || 'Unnamed field'}</strong>
-                              <span>{p.description || p.type}</span>
-                            </span>
-                          </button>
+                          <div className="field-main">
+                            <button
+                              aria-label={`${p.name || 'Unnamed field'} ${p.description || p.type}`}
+                              aria-expanded={p.id === selected && !!settings}
+                              className="card-select"
+                              onClick={() => (source ? link(source.id, p.id) : select(p.id))}
+                            >
+                              <span className={`type-icon ${p.type === 'Choice' ? 'choice-icon' : ''}`}>
+                                <Icon size={18} />
+                              </span>
+                              <span className="card-label">
+                                <strong>{p.name || 'Unnamed field'}</strong>
+                                <span>{p.pluginLabel || p.type}</span>
+                              </span>
+                              <ChevronDown size={15} className="settings-chevron" />
+                            </button>
+                            <div className="quick-default">
+                              <QuickDefault p={p} update={(change) => changeDefault(p.id, change)} />
+                            </div>
+                            {p.description && <p className="field-description">{p.description}</p>}
+                          </div>
                           <div className="card-badges">
                             {dependencies.length > 0 && (
                               <button
                                 className="badge rule-badge"
                                 onClick={() => edit(p.id)}
-                                title="Edit conditions"
+                                title={
+                                  visibleWhen
+                                    ? `Shown when ${visibleWhen.field} = ${visibleWhen.value}`
+                                    : 'Edit conditions'
+                                }
                               >
-                                <GitBranch size={12} /> {dependencies.join(', ')}
+                                <GitBranch size={12} />{' '}
+                                {visibleWhen ? `Shown for ${visibleWhen.value}` : dependencies.join(', ')}
                               </button>
                             )}
-                            <span className="badge">{p.pluginLabel || p.type}</span>
                           </div>
                           <button
                             className="link-handle"
@@ -397,6 +493,7 @@ export function Canvas({
                           >
                             <Trash2 size={16} />
                           </button>
+                          {p.id === selected && settings && <div className="inline-settings">{settings}</div>}
                         </div>
                       );
                     })}

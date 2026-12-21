@@ -4,6 +4,7 @@ import { linkRule, type Rule, type ServerType } from './model';
 import './links.css';
 import '@fontsource-variable/inter';
 import './style.css';
+import './form-workspace.css';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -12,41 +13,38 @@ import {
   CircleAlert,
   CircleCheck,
   CloudUpload,
-  Eye,
+  ChevronDown,
   FolderOpen,
   GitBranch,
   Layers3,
   Link2,
+  PencilLine,
   Plus,
   SlidersHorizontal,
+  TextCursorInput,
   Upload,
 } from 'lucide-react';
 import { Canvas, Conditions, Inspector, Library } from './Editor';
-import { Connections, Dialog, Export, JobLink, Preview, Wizard } from './Dialogs';
-import {
-  api,
-  blank,
-  demo,
-  refs,
-  type Kind,
-  type Parameter,
-  type Profile,
-  type Workspace,
-} from './model';
+import { Connections, Dialog, ExistingJobPicker, Export, JobLink, Preview, Wizard } from './Dialogs';
+import { TextParameterDialog } from './TextParameterDialog';
+import { api, blank, demo, refs, type Kind, type Parameter, type Profile, type Workspace } from './model';
 
 type Modal =
   | 'new'
   | ''
   | 'preview'
+  | 'text-parameter'
   | 'conditions'
   | 'connections'
   | 'create'
+  | 'edit-job'
+  | 'save-job'
   | 'update'
   | 'export'
   | 'validation';
 
 function App() {
-  const [theme, setTheme] = useState(() => localStorage.getItem('studio-theme') || 'system');
+  const [theme, setTheme] = useState(() => localStorage.getItem('studio-theme') || 'dark');
   const [deletion, setDeletion] = useState<{ before: Workspace; after: Workspace; field: Parameter }>();
   useEffect(() => {
     const system = matchMedia('(prefers-color-scheme: dark)');
@@ -70,6 +68,8 @@ function App() {
     [notice, setNotice] = useState<string[]>([]),
     [job, setJob] = useState({ path: '', url: '' });
   const [exportKind, setExportKind] = useState('Pipeline');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [view, setView] = useState<'canvas' | 'dependencies'>('canvas');
   const file = useRef<HTMLInputElement>(null);
   const current =
     workspace.parameters.find((p) => p.id === selected) ||
@@ -97,7 +97,7 @@ function App() {
   const loadProfiles = async () => {
     const available = await api<Profile[]>('/profiles');
     setProfiles(available);
-    setProfile((current) => available.some((p) => p.id === current) ? current : available[0]?.id ?? 0);
+    setProfile((current) => (available.some((p) => p.id === current) ? current : (available[0]?.id ?? 0)));
   };
 
   useEffect(() => {
@@ -148,6 +148,8 @@ function App() {
       return { ...w, parameters };
     });
     setSelected(p.id);
+    setEditorOpen(true);
+    setView('canvas');
   }
   function unique(base: string) {
     let name = base,
@@ -155,6 +157,7 @@ function App() {
     while (workspace.parameters.some((p) => p.name === name)) name = `${base}_${index++}`;
     return name;
   }
+  const newParameterName = (kind: Kind) => unique(kind.toUpperCase().replaceAll(/[^A-Z]+/g, '_'));
   function add(
     kind: Kind,
     group = current?.group || workspace.groups[0] || '',
@@ -174,7 +177,7 @@ function App() {
       );
       return;
     }
-    insert({ ...blank(kind, unique(kind.toUpperCase().replaceAll(/[^A-Z]+/g, '_'))), group }, before);
+    insert({ ...blank(kind, newParameterName(kind)), group }, before);
   }
   function modify(value: Partial<Parameter>) {
     if (!current) return;
@@ -196,9 +199,7 @@ function App() {
           refs: p.refs.map((ref) => (ref === oldName ? newName : ref)),
           rules: p.rules.map((rule) => ({
             ...rule,
-            tests: rule.tests.map((test) =>
-              test.field === oldName ? { ...test, field: newName } : test,
-            ),
+            tests: rule.tests.map((test) => (test.field === oldName ? { ...test, field: newName } : test)),
           })),
         };
       }),
@@ -280,11 +281,13 @@ function App() {
   function replace(value: Workspace, path = '', messages: string[] = []) {
     setWorkspace({ title: value.title, parameters: value.parameters, groups: value.groups });
     setSelected(value.parameters[0]?.id || '');
+    setEditorOpen(false);
+    setView('canvas');
     setJob({ path, url: '' });
     setNotice(messages);
   }
   return (
-    <div className="app-shell">
+    <div className="app-shell form-workspace">
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark">
@@ -292,7 +295,6 @@ function App() {
           </div>
           <div>
             <strong>Jenkins Parameter Studio</strong>
-            <span>Job configuration workspace</span>
           </div>
         </div>
         <div className="top-actions">
@@ -314,156 +316,202 @@ function App() {
             <Link2 size={16} />
             <span>Connections · {profiles.find((p) => p.id === profile)?.name || 'Select server'}</span>
           </button>
-          <button
-            className="button top-export"
-            onClick={() => {
-              setExportKind(workspace.parameters.some((p) => p.gitUrl) ? 'Freestyle' : 'Pipeline');
-              setModal('export');
-            }}
-          >
-            <ArrowDownToLine size={16} /> Export
-          </button>
-          <button className="button primary" onClick={() => setModal(profiles.length ? 'create' : 'connections')}>
-            <Plus size={17} /> Create job
-          </button>
         </div>
       </header>
-      <section className="project-bar">
-        <div className="project-info">
-          <div className="crumb">
-            <FolderOpen size={14} /> Workspace <span>/</span> Parameter editor
+      <div className="design-page">
+        <section className="project-bar">
+          <div className="project-info">
+            <div className="crumb">
+              <FolderOpen size={14} /> Workspace
+            </div>
+            <input
+              aria-label="Workspace title"
+              value={workspace.title}
+              onChange={(e) => setWorkspace({ ...workspace, title: e.target.value })}
+            />
           </div>
-          <input
-            aria-label="Workspace title"
-            value={workspace.title}
-            onChange={(e) => setWorkspace({ ...workspace, title: e.target.value })}
-          />
-        </div>
-        <div className="project-actions">
-          <button className="button secondary" onClick={() => setModal('new')}>
-            <Plus size={16} /> New design
-          </button>
-          <input
-            ref={file}
-            type="file"
-            accept=".xml,.json,text/xml,application/json"
-            hidden
-            onChange={async (e) => {
-              const selected = e.target.files?.[0];
-              e.target.value = '';
-              if (!selected) return;
-              try {
-                replace(
-                  await api<Workspace>('/import', 'POST', {
-                    format: selected.name.toLowerCase().endsWith('.xml') ? 'xml' : 'json',
-                    content: await selected.text(),
-                  }),
-                );
-              } catch (error) {
-                setNotice([(error as Error).message]);
-              }
-            }}
-          />
-          <button className="button secondary" onClick={() => file.current?.click()}>
-            <Upload size={15} /> Import file
-          </button>
-          <button className="button secondary" onClick={() => setModal(profiles.length ? 'update' : 'connections')}>
-            <CloudUpload size={16} /> Update job
-          </button>
-          <button className="button preview-button" onClick={() => setModal('preview')}>
-            <Eye size={17} /> Preview
-          </button>
-        </div>
-      </section>
-      {(notice.length > 0 || job.url) && (
-        <div className="banner">
-          <span>
-            {job.url && (
-              <>
-                <Check size={16} /> Created disabled job <JobLink url={job.url} />
-              </>
+          <div className="project-actions">
+            <button
+              className="button secondary"
+              onClick={() => setModal(profiles.length ? 'edit-job' : 'connections')}
+            >
+              <PencilLine size={16} /> Edit existing job
+            </button>
+            <button
+              className={`button ${job.path ? 'secondary' : 'primary'}`}
+              onClick={() => setModal(profiles.length ? 'create' : 'connections')}
+            >
+              <Plus size={16} /> Create job
+            </button>
+            {job.path && (
+              <button className="button primary" onClick={() => setModal('save-job')}>
+                <CloudUpload size={16} /> Save to Jenkins
+              </button>
             )}
-            {notice.join(' · ')}
+          </div>
+        </section>
+        {(notice.length > 0 || job.url) && (
+          <div className="banner">
+            <span>
+              {job.url && (
+                <>
+                  <Check size={16} /> Created disabled job <JobLink url={job.url} />
+                </>
+              )}
+              {notice.join(' · ')}
+            </span>
+            <button
+              className="text-button"
+              onClick={() => {
+                setNotice([]);
+                setJob({ ...job, url: '' });
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        {deletion && deletion.after === workspace && (
+          <div className="banner" role="status">
+            <span>Removed {deletion.field.name}</span>
+            <button
+              className="text-button"
+              onClick={() => {
+                setWorkspace(deletion.before);
+                setSelected(deletion.field.id);
+                setDeletion(undefined);
+              }}
+            >
+              Undo deletion
+            </button>
+          </div>
+        )}
+        <div className="workbench">
+          <Canvas
+            removeField={removeField}
+            sourceId={sourceId}
+            startLink={setSourceId}
+            link={link}
+            edit={(id) => {
+              setSelected(id);
+              setModal('conditions');
+            }}
+            workspace={workspace}
+            selected={editorOpen ? current?.id : undefined}
+            select={(id) => {
+              setSelected(id);
+              setEditorOpen(!editorOpen || id !== current?.id);
+            }}
+            add={add}
+            move={move}
+            addGroup={addGroup}
+            renameGroup={renameGroup}
+            removeGroup={removeGroup}
+            view={view}
+            setView={setView}
+            preview={() => setModal('preview')}
+            changeDefault={(id, value) =>
+              setWorkspace((w) => ({
+                ...w,
+                parameters: w.parameters.map((p) => (p.id === id ? { ...p, ...value } : p)),
+              }))
+            }
+            settings={
+              editorOpen && current ? (
+                <Inspector
+                  p={current}
+                  workspace={workspace}
+                  update={modify}
+                  clone={() =>
+                    insert({
+                      ...structuredClone(current),
+                      id: crypto.randomUUID(),
+                      name: unique(`${current.name}_COPY`),
+                    })
+                  }
+                  remove={() => removeField(current)}
+                  shift={shift}
+                  editRules={() => setModal('conditions')}
+                />
+              ) : null
+            }
+          />
+          <aside className="build-actions" aria-label="Add parameters and manage the design">
+            <div className="add-input">
+              <h2>Add an input</h2>
+              <details className="parameter-type-picker">
+                <summary className="button secondary">
+                  <Plus size={16} /> Choose a type <ChevronDown size={15} />
+                </summary>
+                <Library add={add} profile={profiles.length ? profile : undefined} path={job.path} />
+              </details>
+              <button className="button from-text" onClick={() => setModal('text-parameter')}>
+                <TextCursorInput size={16} /> Add from text
+              </button>
+            </div>
+            <div className="design-actions">
+              <button className="text-button" onClick={() => setModal('new')}>
+                <Plus size={15} /> New design
+              </button>
+              <input
+                ref={file}
+                type="file"
+                accept=".xml,.json,text/xml,application/json"
+                hidden
+                onChange={async (e) => {
+                  const selected = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!selected) return;
+                  try {
+                    replace(
+                      await api<Workspace>('/import', 'POST', {
+                        format: selected.name.toLowerCase().endsWith('.xml') ? 'xml' : 'json',
+                        content: await selected.text(),
+                      }),
+                    );
+                  } catch (error) {
+                    setNotice([(error as Error).message]);
+                  }
+                }}
+              />
+              <button className="text-button" onClick={() => file.current?.click()}>
+                <Upload size={15} /> Import file
+              </button>
+              <button
+                className="text-button"
+                onClick={() => {
+                  setExportKind(workspace.parameters.some((p) => p.gitUrl) ? 'Freestyle' : 'Pipeline');
+                  setModal('export');
+                }}
+              >
+                <ArrowDownToLine size={15} /> Export
+              </button>
+              <button
+                className="text-button"
+                onClick={() => setModal(profiles.length ? 'update' : 'connections')}
+              >
+                <CloudUpload size={15} /> Update job
+              </button>
+            </div>
+          </aside>
+        </div>
+        <footer className="statusbar">
+          <button className={errors.length ? 'invalid' : ''} onClick={() => setModal('validation')}>
+            {errors.length ? <CircleAlert size={15} /> : <CircleCheck size={15} />}{' '}
+            {errors.length ? `${errors.length} validation issues` : 'Configuration valid'}
+          </button>
+          <span>
+            <Layers3 size={14} /> {workspace.parameters.length} parameters
           </span>
-          <button
-            className="text-button"
-            onClick={() => {
-              setNotice([]);
-              setJob({ ...job, url: '' });
-            }}
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-      {deletion && deletion.after === workspace && (
-        <div className="banner" role="status">
-          <span>Removed {deletion.field.name}</span>
-          <button
-            className="text-button"
-            onClick={() => {
-              setWorkspace(deletion.before);
-              setSelected(deletion.field.id);
-              setDeletion(undefined);
-            }}
-          >
-            Undo deletion
-          </button>
-        </div>
-      )}
-      <div className="workbench">
-        <Library add={add} profile={profiles.length ? profile : undefined} path={job.path} />
-        <Canvas
-          removeField={removeField}
-          sourceId={sourceId}
-          startLink={setSourceId}
-          link={link}
-          edit={(id) => {
-            setSelected(id);
-            setModal('conditions');
-          }}
-          workspace={workspace}
-          selected={current?.id}
-          select={setSelected}
-          add={add}
-          move={move}
-          addGroup={addGroup}
-          renameGroup={renameGroup}
-          removeGroup={removeGroup}
-        />
-        <Inspector
-          p={current}
-          workspace={workspace}
-          update={modify}
-          clone={() => {
-            if (current)
-              insert({
-                ...structuredClone(current),
-                id: crypto.randomUUID(),
-                name: unique(`${current.name}_COPY`),
-              });
-          }}
-          remove={() => current && removeField(current)}
-          shift={shift}
-          editRules={() => setModal('conditions')}
-        />
+          <span>
+            <GitBranch size={14} /> {workspace.parameters.reduce((total, p) => total + refs(p).length, 0)}{' '}
+            dependencies
+          </span>
+          <span className="save-state">
+            <i /> {save}
+          </span>
+        </footer>
       </div>
-      <footer className="statusbar">
-        <button className={errors.length ? 'invalid' : ''} onClick={() => setModal('validation')}>
-          {errors.length ? <CircleAlert size={15} /> : <CircleCheck size={15} />}{' '}
-          {errors.length ? `${errors.length} validation issues` : 'Configuration valid'}
-        </button>
-        <span>
-          <Layers3 size={14} /> {workspace.parameters.length} parameters
-        </span>
-        <span>
-          <GitBranch size={14} /> {workspace.parameters.reduce((total, p) => total + refs(p).length, 0)}{' '}
-          dependencies
-        </span>
-        <span className="save-state">
-          <i /> {save}
-        </span>
-      </footer>
       {modal === 'conditions' && current && (
         <Dialog title="Condition builder" label={current.name} close={close} wide>
           <Conditions
@@ -481,9 +529,7 @@ function App() {
       {modal === 'new' && (
         <Dialog title="Start a new parameter design?" close={close}>
           <div className="dialog-content">
-            <p>
-              This replaces the locally saved canvas. Export studio.json first to keep an editable copy.
-            </p>
+            <p>This replaces the locally saved canvas. Export studio.json first to keep an editable copy.</p>
           </div>
           <div className="dialog-footer">
             <button className="button secondary" onClick={close}>
@@ -507,6 +553,19 @@ function App() {
           <Preview workspace={workspace} />
         </Dialog>
       )}
+      {modal === 'text-parameter' && (
+        <Dialog title="Add parameter from text" close={close}>
+          <TextParameterDialog
+            names={workspace.parameters.map((p) => p.name)}
+            suggestedName={newParameterName}
+            add={(p) => {
+              insert({ ...p, group: current?.group || workspace.groups[0] || '' });
+              close();
+            }}
+            close={close}
+          />
+        </Dialog>
+      )}
       {modal === 'connections' && (
         <Dialog title="Jenkins connections" close={close} wide>
           <Connections
@@ -522,9 +581,29 @@ function App() {
           />
         </Dialog>
       )}
-      {(modal === 'create' || modal === 'update') && (
+      {modal === 'edit-job' && (
+        <Dialog title="Edit existing job" close={close} wide>
+          <ExistingJobPicker
+            profiles={profiles}
+            selected={profile}
+            load={(design, path, warnings, id) => {
+              setProfile(id);
+              replace(design, path, warnings);
+              close();
+            }}
+            close={close}
+          />
+        </Dialog>
+      )}
+      {(modal === 'create' || modal === 'update' || modal === 'save-job') && (
         <Dialog
-          title={modal === 'create' ? 'Create Jenkins job' : 'Update Jenkins parameters'}
+          title={
+            modal === 'create'
+              ? 'Create Jenkins job'
+              : modal === 'save-job'
+                ? 'Save to Jenkins'
+                : 'Update Jenkins parameters'
+          }
           label="Jenkins"
           close={close}
           wide
@@ -534,7 +613,8 @@ function App() {
             profiles={profiles}
             selected={profile}
             importedPath={job.path}
-            mode={modal}
+            mode={modal === 'create' ? 'create' : 'update'}
+            fixedTarget={modal === 'save-job'}
             onCreated={(path, url, id) => {
               setProfile(id);
               setJob({ path, url });

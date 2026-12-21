@@ -7,7 +7,7 @@ Build parameter forms for an existing Jenkins server. Drag fields onto the canva
 Run Studio on a machine with Docker. The application starts one container and connects to your Jenkins server through a profile you configure in the UI.
 
 ```sh
-docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data oshri1997/jenkins-parameter-studio:v1.0.5
+docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data -e STUDIO_ACCESS=local oshri1997/jenkins-parameter-studio:v1.0.6
 ```
 
 Open [Jenkins Parameter Studio](http://localhost:8085). You can design and export forms before connecting a server.
@@ -43,9 +43,11 @@ Compose uses port `8085` by default. Set `STUDIO_PORT` in a local `.env` file to
 
 Studio stores the workspace, connection profiles, and XML backups in SQLite under `/data`. Keep the service bound to loopback for single-user use. Restrict access to the volume because it contains Jenkins API tokens and configuration backups.
 
-### Sign in to Studio
+### Local access and Studio login
 
-The editor and API require a Studio login. Enter `studio` as the username. Retrieve the generated password from the running container after its first start.
+Compose uses local mode with its port bound to `127.0.0.1`. Open `http://localhost:8085` to use Studio without signing in. For a standalone Podman or Docker container, publish `-p 127.0.0.1:8085:8085` and pass `-e STUDIO_ACCESS=local`. Local mode is for a single user on the host. Keep its port on loopback, and keep the container off networks that untrusted containers can access. Studio still uses the configured Jenkins API token and CA when connecting to Jenkins.
+
+The standalone image uses password mode by default. To use it with Compose, set `STUDIO_ACCESS=password`. Enter `studio` as the username and retrieve the generated password from the running container.
 
 ```sh
 docker compose exec -T studio cat /data/.studio-password
@@ -53,6 +55,18 @@ docker compose exec -T studio cat /data/.studio-password
 
 For a standalone Podman container, use `podman exec jenkins-parameter-studio cat /data/.studio-password`.
 The same data volume preserves the password, profiles and drafts on upgrade. A custom deployment can supply a strong `STUDIO_PASSWORD` of at least 16 characters. Use HTTPS for Studio access outside loopback, and preserve the original Host when proxying requests.
+
+## Deploy on Kubernetes
+
+Install the Helm package from the [v1.0.6 release](https://github.com/oshri1997/jenkins-parameter-studio/releases/tag/v1.0.6). The chart uses a persistent volume, a ClusterIP service, and Studio authentication.
+
+```sh
+helm upgrade --install studio https://github.com/oshri1997/jenkins-parameter-studio/releases/download/v1.0.6/jenkins-parameter-studio-1.0.6.tgz \
+  --namespace jenkins-studio --create-namespace --wait
+kubectl -n jenkins-studio port-forward svc/studio 8085:8085
+```
+
+See the [chart documentation](charts/jenkins-parameter-studio/README.md) for signing in and configuring storage or an internal Jenkins CA.
 
 ## Connect to Jenkins
 
@@ -77,13 +91,15 @@ When `/pluginManager` is unavailable, Studio samples accessible folders, jobs an
 
 ## Design a form
 
+Select **Add from text**, then describe one parameter in Hebrew or English. For example, enter `תיצור פרמטר גיט בשם GIT_REF עם https://git.example.org/team/repo.git`. Select **Read instruction**, review the detected type, name and repository, and fill in any missing fields. Then select **Add parameter**. For a private repository, supply the ID of an existing Jenkins credential. Studio reads the instruction locally using rules and adds the parameter to the canvas. Use **Create job** to send a job configuration to Jenkins.
+
 To use an existing folder, choose **Browse folders**, enter the folder and select **Use folder**. Append the job name after the slash. Enable **Create missing folders** only when new folders are needed.
 
 1. Drag a parameter from the library onto the canvas and edit its settings under **Properties**.
 2. Drag the link icon from a source field to its dependent field. Open **Conditions** to combine comparisons with **AND** or **OR**.
 3. Check the rule label. **Jenkins form** identifies rules that Studio translates into sandboxed Groovy. **Simulation only** identifies behavior available in the preview.
 4. Open **Preview** to try the **Build with Parameters** form, check validation, and inspect simulated build values before creating the job. The preview applies the conditions exported to Jenkins. Select **Include Studio-only conditions** to test other rules. Use sample inputs for Git references and credentials. Jenkins resolves live values and runs Groovy on its build form.
-5. Select **Create job**, choose Freestyle or Pipeline, and optionally select a template. Check the destination folder and plugin requirements under **Review job**. New jobs start disabled.
+5. Select **Create job** next to the design title, choose Freestyle or Pipeline, and optionally select a template. Check the destination folder and plugin requirements under **Review job**, then select **Create disabled job**. Enable the job in Jenkins when it is ready to run.
 
 For example, add a **Choice** named `BUILD_TYPE` with the options `DEV`, `TAG`, and `BRANCH`. Add a **String** named `GIT_TAG`. Drag the link icon from `BUILD_TYPE` to `GIT_TAG` and choose **Show field** when `BUILD_TYPE` equals `TAG`. Test each option in **Preview**. On some Jenkins forms a hidden input keeps its label and submits an empty string.
 
@@ -127,8 +143,9 @@ Select **Enable search in Jenkins** to add a search box to the build form. Searc
 
 ## Import, update, and restore jobs
 
-- Use **Connections** to import a job from a nested folder. **Import file** accepts job XML, a parameter fragment, or Studio JSON.
-- Under **Update job**, review the XML diff and confirm the change. Studio backs up the current configuration and replaces the parameter section. A Pipeline or Jenkinsfile that declares parameters may overwrite the changes on its next run.
+- Select **Edit existing job** next to **Create job**, choose the job, and select **Load job to edit**. The workspace is saved locally as you edit it. **Import file** accepts job XML, a parameter fragment, or Studio JSON.
+- Select **Save to Jenkins**, then **Review changes**. Review the XML diff, confirm the change, and select **Save changes**. Studio backs up the current configuration and updates the parameter section. A Pipeline or Jenkinsfile that declares parameters may overwrite the changes on its next run.
+- Use **Update job** to apply the current design to another job without importing it first.
 - To roll back, choose a backup in the update wizard. Studio saves the current configuration before restoring the complete `config.xml`.
 
 ## Export a configuration
@@ -141,14 +158,14 @@ The generated commands use a POSIX-compatible shell and local authentication fil
 
 GitHub Actions builds and smoke-tests Studio on pushes to `main` and pull requests targeting `main`. Pushing a Git tag publishes the Linux AMD64 Studio image to Docker Hub with the exact same tag. Choose a valid Docker tag and configure the `DOCKERHUB_TOKEN` repository secret with write access to the target repository.
 
-For example, to release a tested commit as `v1.0.6`, run the following commands.
+For example, to release a tested commit as `v1.0.7`, run the following commands.
 
 ```sh
-git tag v1.0.6
-git push origin v1.0.6
+git tag v1.0.7
+git push origin v1.0.7
 ```
 
-The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.6`. Use an explicit version when pulling an image.
+The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.7`. Keep the chart `version` and `appVersion` in sync, run `helm lint charts/jenkins-parameter-studio`, then package the chart with `helm package charts/jenkins-parameter-studio` and attach it to the GitHub release.
 
 ## Verify a local installation
 

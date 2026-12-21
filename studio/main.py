@@ -29,7 +29,10 @@ mutation = Lock()
 db_path.parent.mkdir(parents=True, exist_ok=True)
 db_path.touch(mode=0o600, exist_ok=True)
 db_path.chmod(0o600)
-app.middleware('http')(protect_studio(studio_password(db_path.parent)))
+access = os.getenv('STUDIO_ACCESS', 'password')
+if access not in {'local', 'password'}:
+    raise ValueError('STUDIO_ACCESS must be local or password')
+app.middleware('http')(protect_studio(studio_password(db_path.parent) if access == 'password' else None))
 
 
 def db():

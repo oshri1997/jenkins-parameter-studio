@@ -530,6 +530,110 @@ function Browser({
   );
 }
 
+function loadJobDesign(profile: number, path: string) {
+  return api<Workspace & { warnings: string[] }>(
+    `/jenkins/import?profile=${profile}&path=${encodeURIComponent(path)}`,
+  );
+}
+
+export function ExistingJobPicker({
+  profiles,
+  selected,
+  load,
+  close,
+}: {
+  profiles: Profile[];
+  selected: number;
+  load: (workspace: Workspace, path: string, alerts: string[], profile: number) => void;
+  close: () => void;
+}) {
+  const [profile, setProfile] = useState(selected);
+  const [path, setPath] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
+  async function openJob() {
+    const target = path.trim();
+    setBusy(true);
+    setMessage('');
+    try {
+      const design = await loadJobDesign(profile, target);
+      if (active.current) load(design, target, design.warnings, profile);
+    } catch (error) {
+      if (active.current) setMessage((error as Error).message);
+    } finally {
+      if (active.current) setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="dialog-content">
+        <p>
+          Loading a job replaces the current design in Studio. Jenkins is updated when you review and save
+          your changes.
+        </p>
+        <Field label="Connection profile">
+          <select
+            value={profile}
+            disabled={busy}
+            onChange={(e) => {
+              setProfile(Number(e.target.value));
+              setPath('');
+              setMessage('');
+            }}
+          >
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Browser
+          key={profile}
+          profile={profile}
+          pick={(value) => {
+            if (!busy) {
+              setPath(value);
+              setMessage('');
+            }
+          }}
+        />
+        <Field label="Job path" hint="Choose a job above or enter its full path.">
+          <input
+            className="mono"
+            value={path}
+            disabled={busy}
+            placeholder="team/releases/build"
+            onChange={(e) => setPath(e.target.value)}
+          />
+        </Field>
+        <Notices messages={message ? [message] : []} />
+      </div>
+      <div className="dialog-footer">
+        <button className="button secondary" onClick={close}>
+          Cancel
+        </button>
+        <button
+          className="button primary"
+          disabled={busy || !path.trim() || path.trim().endsWith('/')}
+          onClick={openJob}
+        >
+          {busy ? 'Loading…' : 'Load job to edit'}
+        </button>
+      </div>
+    </>
+  );
+}
+
 export function Connections({
   profiles,
   reload,
@@ -636,9 +740,7 @@ export function Connections({
               profile={selected}
               pick={async (path) => {
                 try {
-                  const w = await api<Workspace & { warnings: string[] }>(
-                    `/jenkins/import?profile=${selected}&path=${encodeURIComponent(path)}`,
-                  );
+                  const w = await loadJobDesign(selected, path);
                   importJob(w, path, w.warnings);
                   close();
                 } catch (error) {
@@ -756,6 +858,7 @@ export function Wizard({
   selected,
   importedPath,
   mode,
+  fixedTarget = false,
   onCreated,
   close,
 }: {
@@ -764,6 +867,7 @@ export function Wizard({
   selected: number;
   importedPath: string;
   mode: 'create' | 'update';
+  fixedTarget?: boolean;
   onCreated: (path: string, url: string, profile: number) => void;
   close: () => void;
 }) {
@@ -905,7 +1009,7 @@ export function Wizard({
             <Field label="Connection">
               <select
                 value={profile}
-                disabled={busy}
+                disabled={busy || fixedTarget}
                 onChange={(e) => {
                   setOverrides({});
                   setProfile(Number(e.target.value));
@@ -942,14 +1046,17 @@ export function Wizard({
               <Field
                 label="Job path"
                 hint={
-                  mode === 'create' && defaultJobName
-                    ? 'Starts with the design title. Edit the name or browse for a folder.'
-                    : 'Separate nested folders with a slash.'
+                  fixedTarget
+                    ? 'Changes apply to the job loaded in Studio.'
+                    : mode === 'create' && defaultJobName
+                      ? 'Starts with the design title. Edit the name or browse for a folder.'
+                      : 'Separate nested folders with a slash.'
                 }
               >
                 <input
                   className="mono"
                   value={path}
+                  readOnly={fixedTarget}
                   placeholder="team/releases/build"
                   onChange={(e) => {
                     setOverrides({});
@@ -957,9 +1064,14 @@ export function Wizard({
                   }}
                 />
               </Field>
-              <button className="button secondary" onClick={() => setBrowse(browse === 'path' ? '' : 'path')}>
-                Browse {mode === 'create' ? 'folders' : 'jobs'}
-              </button>
+              {!fixedTarget && (
+                <button
+                  className="button secondary"
+                  onClick={() => setBrowse(browse === 'path' ? '' : 'path')}
+                >
+                  Browse {mode === 'create' ? 'folders' : 'jobs'}
+                </button>
+              )}
             </div>
             {path.trim().endsWith('/') && <p role="alert">Enter a job name after the final slash.</p>}
             {browse === 'path' && (
@@ -1103,7 +1215,8 @@ export function Wizard({
               disabled={!path.trim() || path.trim().endsWith('/') || !profiles.length || busy}
               onClick={validateJob}
             >
-              {mode === 'create' ? 'Review job' : 'Generate XML diff'} <ArrowRight size={16} />
+              {mode === 'create' ? 'Review job' : fixedTarget ? 'Review changes' : 'Generate XML diff'}{' '}
+              <ArrowRight size={16} />
             </button>
           </>
         ) : (
@@ -1124,7 +1237,13 @@ export function Wizard({
               disabled={busy || (!backupId && !!report?.blocked.length) || (mode === 'update' && !confirmed)}
               onClick={() => submit(Boolean(backupId))}
             >
-              {mode === 'create' ? 'Create disabled job' : backupId ? 'Restore backup' : 'Back up and update'}
+              {mode === 'create'
+                ? 'Create disabled job'
+                : backupId
+                  ? 'Restore backup'
+                  : fixedTarget
+                    ? 'Save changes'
+                    : 'Back up and update'}
             </button>
           </>
         )}

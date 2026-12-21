@@ -1,6 +1,7 @@
-"""Require a local Studio password before using saved Jenkins credentials."""
+"""Protect access to saved Jenkins credentials in password and local modes."""
 
 import os
+import re
 import secrets
 from base64 import b64encode
 from pathlib import Path
@@ -35,22 +36,35 @@ def studio_password(directory: Path) -> str:
     return password
 
 
-def protect_studio(password: str):
-    expected_credentials = b64encode(f'studio:{password}'.encode())
+LOCAL_HOST = re.compile(r'(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?', re.IGNORECASE)
 
-    async def require_login(request: Request, call_next):
+
+def protect_studio(password: str | None):
+    expected_credentials = b64encode(f'studio:{password}'.encode()) if password is not None else None
+
+    async def check_access(request: Request, call_next):
+        host = request.headers.get('host', '')
+        origin = request.headers.get('origin')
+        if expected_credentials is None:
+            if not LOCAL_HOST.fullmatch(host) or any(
+                header in request.headers for header in ('forwarded', 'x-forwarded-host')
+            ):
+                return JSONResponse({'detail': 'Open Studio using localhost in local mode'}, status_code=403)
+            if request.headers.get('sec-fetch-site') in {'cross-site', 'same-site'} or (
+                origin and origin != f'{request.url.scheme}://{host}'
+            ):
+                return JSONResponse({'detail': 'Local Studio only accepts same-origin requests'}, status_code=403)
+
         if request.method in {'GET', 'HEAD'} and request.url.path == '/api/health':
             return await call_next(request)
 
-        scheme, _, credentials = request.headers.get('authorization', '').partition(' ')
-        if scheme.lower() != 'basic' or not secrets.compare_digest(credentials.encode(), expected_credentials):
-            return JSONResponse({'detail': 'Studio login required'}, status_code=401,
-                                headers={'WWW-Authenticate': 'Basic realm="Jenkins Parameter Studio", charset="UTF-8"',
-                                         'Cache-Control': 'no-store'})
-
-        if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
-            origin = request.headers.get('origin')
-            if origin and origin != f'{request.url.scheme}://{request.url.netloc}':
+        if expected_credentials is not None:
+            scheme, _, credentials = request.headers.get('authorization', '').partition(' ')
+            if scheme.lower() != 'basic' or not secrets.compare_digest(credentials.encode(), expected_credentials):
+                return JSONResponse({'detail': 'Studio login required'}, status_code=401,
+                                    headers={'WWW-Authenticate': 'Basic realm="Jenkins Parameter Studio", charset="UTF-8"',
+                                             'Cache-Control': 'no-store'})
+            if request.method not in {'GET', 'HEAD', 'OPTIONS'} and origin and origin != f'{request.url.scheme}://{host}':
                 return JSONResponse({'detail': 'Cross-origin requests cannot modify Studio'}, status_code=403)
 
         response = await call_next(request)
@@ -58,4 +72,4 @@ def protect_studio(password: str):
             response.headers['Cache-Control'] = 'no-store'
         return response
 
-    return require_login
+    return check_access

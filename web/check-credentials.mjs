@@ -75,6 +75,7 @@ try {
   assert.equal(await page.getByLabel('Appearance').inputValue(), 'dark');
   await btn('New design').click();
   await btn('Start empty').click();
+  await page.locator('.parameter-type-picker > summary').click();
 
   await btn('Credentials').click();
   await page.getByLabel('Parameter name').fill('ARTIFACTORY_READ');
