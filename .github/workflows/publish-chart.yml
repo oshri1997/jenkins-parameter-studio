@@ -1,0 +1,59 @@
+name: Publish Helm chart
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag, such as v1.0.6
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      HELM_VERSION: v3.22.2
+      CHART: charts/jenkins-parameter-studio
+    steps:
+      - name: Validate release tag
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/tags/${{ inputs.release_tag }}
+          persist-credentials: false
+
+      - name: Install Helm
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive="helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          curl -fsSLO "https://get.helm.sh/$archive"
+          curl -fsSLO "https://get.helm.sh/$archive.sha256sum"
+          sha256sum -c "$archive.sha256sum"
+          tar -xzf "$archive" linux-amd64/helm
+          echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
+
+      - name: Package chart
+        run: |
+          metadata="$(helm show chart "$CHART")"
+          version="$(awk '$1 == "version:" {print $2}' <<<"$metadata")"
+          app_version="$(awk '$1 == "appVersion:" {gsub(/"/, "", $2); print $2}' <<<"$metadata")"
+          [[ "$version" == "${RELEASE_TAG#v}" && "$app_version" == "$version" ]]
+          helm lint --strict "$CHART"
+          helm package "$CHART" --destination "$RUNNER_TEMP"
+
+      - name: Attach chart to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="$RUNNER_TEMP/jenkins-parameter-studio-${RELEASE_TAG#v}.tgz"
+          gh release upload "$RELEASE_TAG" "$archive" --repo "$GITHUB_REPOSITORY"
+          mkdir "$RUNNER_TEMP/release-check"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$(basename "$archive")" --dir "$RUNNER_TEMP/release-check"
+          cmp "$archive" "$RUNNER_TEMP/release-check/$(basename "$archive")"
