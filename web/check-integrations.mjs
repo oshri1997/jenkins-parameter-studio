@@ -1,4 +1,4 @@
-import { studioCredentials } from './studio-auth.mjs';
+import { openStudio, studioCredentials } from './studio-auth.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
@@ -96,7 +96,7 @@ try {
     writes.push({ action: 'update', body: r.request().postDataJSON() });
     return r.fulfill({ json: { backup: 7 } });
   });
-  await page.goto(studioUrl);
+  await openStudio(page, studioUrl);
   await page.getByText('Saved locally').waitFor();
   assert.equal(await page.getByLabel('Appearance').inputValue(), 'dark');
   assert.equal(await page.locator('.inline-settings').count(), 0);

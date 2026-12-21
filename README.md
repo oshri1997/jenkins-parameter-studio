@@ -7,7 +7,7 @@ Build parameter forms for an existing Jenkins server. Drag fields onto the canva
 Run Studio on a machine with Docker. The application starts one container and connects to your Jenkins server through a profile you configure in the UI.
 
 ```sh
-docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data -e STUDIO_ACCESS=local oshri1997/jenkins-parameter-studio:v1.0.6
+docker run -d --name jenkins-parameter-studio -p 127.0.0.1:8085:8085 -v jps-data:/data -e STUDIO_ACCESS=local oshri1997/jenkins-parameter-studio:v1.0.7
 ```
 
 Open [Jenkins Parameter Studio](http://localhost:8085). You can design and export forms before connecting a server.
@@ -54,19 +54,19 @@ docker compose exec -T studio cat /data/.studio-password
 ```
 
 For a standalone Podman container, use `podman exec jenkins-parameter-studio cat /data/.studio-password`.
-The same data volume preserves the password, profiles and drafts on upgrade. A custom deployment can supply a strong `STUDIO_PASSWORD` of at least 16 characters. Use HTTPS for Studio access outside loopback, and preserve the original Host when proxying requests.
+The same data volume preserves the password, profiles and drafts on upgrade. A custom deployment can supply `STUDIO_PASSWORD` and use `STUDIO_USERNAME` to change the login name. Use HTTPS for Studio access outside loopback, and preserve the original Host when proxying requests.
 
 ## Deploy on Kubernetes
 
-Install the Helm package from the [v1.0.6 release](https://github.com/oshri1997/jenkins-parameter-studio/releases/tag/v1.0.6). The chart uses a persistent volume, a ClusterIP service, and Studio authentication.
+Install the Helm package from the [v1.0.7 release](https://github.com/oshri1997/jenkins-parameter-studio/releases/tag/v1.0.7). The chart uses a persistent volume, a ClusterIP service, and Studio authentication.
 
 ```sh
-helm upgrade --install studio https://github.com/oshri1997/jenkins-parameter-studio/releases/download/v1.0.6/jenkins-parameter-studio-1.0.6.tgz \
+helm upgrade --install studio https://github.com/oshri1997/jenkins-parameter-studio/releases/download/v1.0.7/jenkins-parameter-studio-1.0.7.tgz \
   --namespace jenkins-studio --create-namespace --wait
 kubectl -n jenkins-studio port-forward svc/studio 8085:8085
 ```
 
-See the [chart documentation](charts/jenkins-parameter-studio/README.md) for signing in and configuring storage or an internal Jenkins CA.
+The chart uses `jenkins` as the sign-in username. See the [chart documentation](charts/jenkins-parameter-studio/README.md) for NodePort over HTTPS, setting a password Secret, and configuring storage or an internal Jenkins CA.
 
 ## Connect to Jenkins
 
@@ -158,14 +158,14 @@ The generated commands use a POSIX-compatible shell and local authentication fil
 
 GitHub Actions builds and smoke-tests Studio on pushes to `main` and pull requests targeting `main`. Pushing a Git tag publishes the Linux AMD64 Studio image to Docker Hub with the exact same tag. Choose a valid Docker tag and configure the `DOCKERHUB_TOKEN` repository secret with write access to the target repository.
 
-For example, to release a tested commit as `v1.0.7`, run the following commands.
+For example, to release a tested commit as `v1.0.8`, run the following commands.
 
 ```sh
-git tag v1.0.7
-git push origin v1.0.7
+git tag v1.0.8
+git push origin v1.0.8
 ```
 
-The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.7`. Keep the chart `version` and `appVersion` in sync, run `helm lint charts/jenkins-parameter-studio`, then package the chart with `helm package charts/jenkins-parameter-studio` and attach it to the GitHub release.
+The resulting image is `oshri1997/jenkins-parameter-studio:v1.0.8`. Keep the chart `version` and `appVersion` in sync, run `helm lint charts/jenkins-parameter-studio`, then package the chart with `helm package charts/jenkins-parameter-studio` and attach it to the GitHub release.
 
 ## Verify a local installation
 

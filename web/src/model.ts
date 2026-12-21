@@ -539,6 +539,7 @@ export async function api<T>(url: string, method = 'GET', body?: unknown): Promi
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json();
+  if (response.status === 401 && data.code === 'studio_login_required') window.location.assign('/login');
   if (!response.ok)
     throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
   return data;

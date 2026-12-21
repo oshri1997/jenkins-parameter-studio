@@ -1,4 +1,4 @@
-import { studioCredentials, studioAuthHeader } from './studio-auth.mjs';
+import { openStudio, studioCredentials, studioAuthHeader } from './studio-auth.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +9,7 @@ const env = Object.fromEntries(
     .map((s) => s.split('=')),
 );
 const browser = await chromium.launch({ channel: 'chrome' });
-const page = await browser.newPage({ viewport: { width: 1440, height: 990 }, httpCredentials: studioCredentials('http://localhost:' + env.STUDIO_PORT, env.STUDIO_PASSWORD) });
+const page = await browser.newPage({ viewport: { width: 1440, height: 990 }, httpCredentials: studioCredentials('http://localhost:' + env.STUDIO_PORT, env.STUDIO_PASSWORD, env.STUDIO_USERNAME) });
 page.setDefaultTimeout(6500);
 page.on('pageerror', (e) => console.error(e.message));
 const btn = (name) => page.getByRole('button', { name, exact: true });
@@ -50,7 +50,7 @@ try {
   }
   const ids = async (folder) => {
     const r = await fetch(studio + '/api/jenkins/folder-credentials?folder=' + folder, {
-      headers: studioAuthHeader(env.STUDIO_PASSWORD),
+      headers: studioAuthHeader(env.STUDIO_PASSWORD, env.STUDIO_USERNAME),
     });
     assert.ok(r.ok);
     const data = await r.json();
@@ -66,7 +66,7 @@ try {
   await page.route('**/api/workspace', (r) =>
     r.request().method() === 'PUT' ? r.fulfill({ json: { saved: true } }) : r.continue(),
   );
-  await page.goto('http://localhost:' + env.STUDIO_PORT);
+  await openStudio(page, 'http://localhost:' + env.STUDIO_PORT, env.STUDIO_PASSWORD, env.STUDIO_USERNAME);
   await page.getByText('Saved locally').waitFor();
 
   await page.getByLabel('Appearance').selectOption('dark');

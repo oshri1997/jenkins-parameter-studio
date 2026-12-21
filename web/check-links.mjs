@@ -1,4 +1,4 @@
-import { studioCredentials } from './studio-auth.mjs';
+import { openStudio, studioCredentials } from './studio-auth.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +9,7 @@ const env = Object.fromEntries(
     .map((s) => s.split('=')),
 );
 const browser = await chromium.launch({ channel: 'chrome' });
-const page = await browser.newPage({ viewport: { width: 1440, height: 990 }, httpCredentials: studioCredentials('http://localhost:' + env.STUDIO_PORT, env.STUDIO_PASSWORD) });
+const page = await browser.newPage({ viewport: { width: 1440, height: 990 }, httpCredentials: studioCredentials('http://localhost:' + env.STUDIO_PORT, env.STUDIO_PASSWORD, env.STUDIO_USERNAME) });
 page.setDefaultTimeout(6500);
 page.on('pageerror', (e) => console.error(e.message));
 const btn = (name) => page.getByRole('button', { name, exact: true });
@@ -28,7 +28,7 @@ try {
   await page.route('**/api/workspace', (r) =>
     r.request().method() === 'PUT' ? r.fulfill({ json: { saved: true } }) : r.continue(),
   );
-  await page.goto('http://localhost:' + env.STUDIO_PORT);
+  await openStudio(page, 'http://localhost:' + env.STUDIO_PORT, env.STUDIO_PASSWORD, env.STUDIO_USERNAME);
   await page.getByText('Saved locally').waitFor();
   await btn('New design').click();
   await btn('Start empty').click();

@@ -37,6 +37,50 @@ class StudioTests(unittest.TestCase):
             if os.name == 'posix':
                 self.assertEqual((path / '.studio-password').stat().st_mode & 0o777, 0o600)
 
+    def test_configured_password_is_used_without_creating_a_generated_password(self):
+        with TemporaryDirectory() as directory, patch.dict(os.environ, {'STUDIO_PASSWORD': 'fixture'}):
+            path = Path(directory)
+            self.assertEqual(studio_password(path), 'fixture')
+            self.assertFalse((path / '.studio-password').exists())
+
+    def test_browser_sign_in_issues_secure_cookie_and_sign_out_revokes_it(self):
+        app = FastAPI()
+        app.middleware('http')(protect_studio('example-test-password', username='jenkins'))
+
+        @app.get('/')
+        def home():
+            return {'ok': True}
+
+        with TestClient(app, base_url='https://studio.example') as client:
+            redirect = client.get('/', follow_redirects=False)
+            self.assertEqual((redirect.status_code, redirect.headers['location']), (303, '/login'))
+            self.assertIn('Sign in', client.get('/login').text)
+            form = {'username': 'jenkins', 'password': 'example-test-password'}
+            invalid = client.post('/login', data={**form, 'password': 'incorrect'})
+            self.assertEqual(invalid.status_code, 401)
+            denied = client.post('/login', data=form, headers={'Origin': 'https://other.example'})
+            self.assertEqual(denied.status_code, 403)
+            response = client.post('/login', data=form, follow_redirects=False)
+            self.assertEqual(response.status_code, 303)
+            cookie = response.headers['set-cookie']
+            self.assertIn('HttpOnly', cookie)
+            self.assertIn('Secure', cookie)
+            self.assertIn('SameSite=lax', cookie)
+            self.assertEqual(client.get('/api/session').json(), {'browserSession': True})
+            token = client.cookies.get('studio_session')
+            self.assertEqual(client.post('/logout', follow_redirects=False).headers['location'], '/login')
+            self.assertEqual(client.get('/api/session', headers={'Cookie': f'studio_session={token}'}).status_code, 401)
+
+    def test_form_and_basic_auth_share_attempt_limit(self):
+        app = FastAPI()
+        app.middleware('http')(protect_studio('fixture-pass', username='jenkins'))
+        with TestClient(app) as client:
+            for _ in range(8):
+                response = client.get('/api/session', auth=('jenkins', 'incorrect'))
+                self.assertEqual(response.status_code, 401)
+            response = client.post('/login', data={'username': 'jenkins', 'password': 'fixture-pass'})
+            self.assertEqual(response.status_code, 429)
+
     def test_studio_api_requires_authentication_and_same_origin(self):
         password = studio_password(main.db_path.parent)
         with TestClient(main.app) as client:

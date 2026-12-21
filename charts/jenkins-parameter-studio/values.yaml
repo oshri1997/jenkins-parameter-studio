@@ -7,7 +7,9 @@ image:
 imagePullSecrets: []
 
 service:
+  type: ClusterIP
   port: 8085
+  nodePort: 30085
 
 persistence:
   enabled: true
@@ -17,9 +19,14 @@ persistence:
   existingClaim: ""
 
 auth:
+  username: jenkins
   # Leave empty to generate the Studio password in /data on first start.
   existingSecret: ""
   key: password
+
+tls:
+  # Secret of type kubernetes.io/tls in the release namespace. Required for NodePort.
+  existingSecret: ""
 
 jenkinsCA:
   # Reference one existing object in the release namespace.

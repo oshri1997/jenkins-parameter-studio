@@ -32,7 +32,10 @@ db_path.chmod(0o600)
 access = os.getenv('STUDIO_ACCESS', 'password')
 if access not in {'local', 'password'}:
     raise ValueError('STUDIO_ACCESS must be local or password')
-app.middleware('http')(protect_studio(studio_password(db_path.parent) if access == 'password' else None))
+app.middleware('http')(protect_studio(
+    studio_password(db_path.parent) if access == 'password' else None,
+    username=os.getenv('STUDIO_USERNAME', 'studio'),
+))
 
 
 def db():
@@ -230,6 +233,11 @@ async def unreachable(request: Request, exc: httpx.RequestError):
 @app.get('/api/health')
 def health():
     return {'status': 'ok'}
+
+
+@app.get('/api/session')
+def session_status():
+    return {'browserSession': False}
 
 
 @app.get('/api/workspace')

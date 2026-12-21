@@ -40,6 +40,10 @@ spec:
         - name: studio
           image: {{ printf "%s:%s" .Values.image.repository (default (printf "v%s" .Chart.AppVersion) .Values.image.tag) | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.tls.existingSecret }}
+          command: [uvicorn, studio.main:app, --host, "0.0.0.0", --port, "8085"]
+          args: [--ssl-certfile, /studio-tls/tls.crt, --ssl-keyfile, /studio-tls/tls.key]
+          {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -54,6 +58,8 @@ spec:
               value: /data/studio.db
             - name: STUDIO_ACCESS
               value: password
+            - name: STUDIO_USERNAME
+              value: {{ .Values.auth.username | quote }}
             - name: PYTHONDONTWRITEBYTECODE
               value: "1"
             {{- with .Values.auth.existingSecret }}
@@ -71,17 +77,20 @@ spec:
             httpGet:
               path: /api/health
               port: http
+              scheme: {{ ternary "HTTPS" "HTTP" (ne .Values.tls.existingSecret "") }}
             periodSeconds: 2
             failureThreshold: 30
           readinessProbe:
             httpGet:
               path: /api/health
               port: http
+              scheme: {{ ternary "HTTPS" "HTTP" (ne .Values.tls.existingSecret "") }}
             periodSeconds: 5
           livenessProbe:
             httpGet:
               path: /api/health
               port: http
+              scheme: {{ ternary "HTTPS" "HTTP" (ne .Values.tls.existingSecret "") }}
             periodSeconds: 15
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
@@ -90,6 +99,11 @@ spec:
               mountPath: /data
             - name: tmp
               mountPath: /tmp
+            {{- if .Values.tls.existingSecret }}
+            - name: studio-tls
+              mountPath: /studio-tls
+              readOnly: true
+            {{- end }}
             {{- if $customCA }}
             - name: jenkins-ca
               mountPath: /certs
@@ -105,6 +119,16 @@ spec:
           {{- end }}
         - name: tmp
           emptyDir: {}
+        {{- if .Values.tls.existingSecret }}
+        - name: studio-tls
+          secret:
+            secretName: {{ .Values.tls.existingSecret | quote }}
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+        {{- end }}
         {{- if $customCA }}
         - name: jenkins-ca
           {{- if .Values.jenkinsCA.configMapName }}

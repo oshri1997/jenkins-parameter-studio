@@ -1,8 +1,16 @@
+{{- if eq .Values.service.type "NodePort" }}
+Open Studio using the node address covered by your TLS certificate.
+
+  https://<node-address>:{{ .Values.service.nodePort }}
+{{- else }}
 Connect from your workstation:
 
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }} 8085:{{ .Values.service.port }}
 
-Open http://localhost:8085 and sign in as studio.
+Open {{ ternary "https" "http" (ne .Values.tls.existingSecret "") }}://localhost:8085.
+{{- end }}
+
+Sign in as {{ .Values.auth.username }}.
 {{- if .Values.auth.existingSecret }}
 Use the password from the configured Kubernetes Secret.
 {{- else }}

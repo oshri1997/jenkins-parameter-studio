@@ -20,6 +20,7 @@ import {
   Link2,
   PencilLine,
   Plus,
+  LogOut,
   SlidersHorizontal,
   TextCursorInput,
   Upload,
@@ -68,6 +69,7 @@ function App() {
     [notice, setNotice] = useState<string[]>([]),
     [job, setJob] = useState({ path: '', url: '' });
   const [exportKind, setExportKind] = useState('Pipeline');
+  const [browserSession, setBrowserSession] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [view, setView] = useState<'canvas' | 'dependencies'>('canvas');
   const file = useRef<HTMLInputElement>(null);
@@ -101,6 +103,9 @@ function App() {
   };
 
   useEffect(() => {
+    api<{ browserSession: boolean }>('/session')
+      .then((session) => setBrowserSession(session.browserSession))
+      .catch(() => undefined);
     api<Workspace | null>('/workspace')
       .then((data) => {
         if (data) setWorkspace(data);
@@ -316,6 +321,13 @@ function App() {
             <Link2 size={16} />
             <span>Connections · {profiles.find((p) => p.id === profile)?.name || 'Select server'}</span>
           </button>
+          {browserSession && (
+            <form action="/logout" method="post">
+              <button className="top-link" type="submit">
+                <LogOut size={16} /> Sign out
+              </button>
+            </form>
+          )}
         </div>
       </header>
       <div className="design-page">

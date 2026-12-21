@@ -1,4 +1,4 @@
-import { studioCredentials, studioAuthHeader } from './studio-auth.mjs';
+import { openStudio, studioCredentials, studioAuthHeader } from './studio-auth.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -13,7 +13,7 @@ const request = async (path, options = {}) => fetch(path, { ...options, redirect
 await mkdir('../screenshots', { recursive: true });
 await mkdir('../tests/fixtures', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1, httpCredentials: studioCredentials(studio, settings.STUDIO_PASSWORD) });
+const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1, httpCredentials: studioCredentials(studio, settings.STUDIO_PASSWORD, settings.STUDIO_USERNAME) });
 page.setDefaultTimeout(12000);
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(error.message));
@@ -44,7 +44,7 @@ try {
     await shot('06-jenkins-reactive-git');
     console.log('Reactive options updated from DEV to TAG, failing script displayed the fallback, and Git Parameter rendered tag v1.2 from the local repository.');
   } else {
-  await page.goto(studio);
+  await openStudio(page, studio, settings.STUDIO_PASSWORD, settings.STUDIO_USERNAME);
   await page.getByText('Saved locally').waitFor();
   await page.getByRole('button', { name: /GIT_TAG Git tag/ }).click();
   await shot('01-editor');
@@ -79,7 +79,7 @@ try {
     await page.getByRole('button', { name: 'Close dialog' }).click();
     console.log('Reusing the previously created Pipeline.');
   }
-  const originalWorkspace = await (await fetch(`${studio}/api/workspace`, { headers: studioAuthHeader(settings.STUDIO_PASSWORD) })).json();
+  const originalWorkspace = await (await fetch(`${studio}/api/workspace`, { headers: studioAuthHeader(settings.STUDIO_PASSWORD, settings.STUDIO_USERNAME) })).json();
   try {
     const cards = page.locator('.field-card');
     await cards.nth(3).locator('.grip').dragTo(cards.nth(1));
@@ -98,7 +98,7 @@ try {
     console.log('Canvas drag reorder, duplicate, delete, group assignment and dependency view passed.');
   } finally {
     await page.goto('about:blank');
-    const restored = await fetch(`${studio}/api/workspace`, { method: 'PUT', headers: { ...studioAuthHeader(settings.STUDIO_PASSWORD), 'content-type': 'application/json' }, body: JSON.stringify(originalWorkspace) });
+    const restored = await fetch(`${studio}/api/workspace`, { method: 'PUT', headers: { ...studioAuthHeader(settings.STUDIO_PASSWORD, settings.STUDIO_USERNAME), 'content-type': 'application/json' }, body: JSON.stringify(originalWorkspace) });
     assert.equal(restored.status, 200);
   }
   const config = await request(`${job}/config.xml`);
