@@ -179,6 +179,31 @@ class StudioTests(unittest.TestCase):
             response = client.post('/login', data={'username': 'jenkins', 'password': 'fixture-pass'})
             self.assertEqual(response.status_code, 429)
 
+    def test_browser_navigation_and_favicon_do_not_trigger_basic_auth(self):
+        app = FastAPI()
+        app.middleware('http')(protect_studio('fixture-pass', username='jenkins'))
+
+        @app.get('/api/private')
+        def private():
+            return {'ok': True}
+
+        with TestClient(app, base_url='https://studio.example', follow_redirects=False) as client:
+            for method in ('GET', 'HEAD'):
+                favicon = client.request(method, '/favicon.ico')
+                self.assertEqual(favicon.status_code, 404)
+                self.assertNotIn('www-authenticate', favicon.headers)
+                navigation = client.request(method, '/workspace', headers={'Accept': 'text/html, */*'})
+                self.assertEqual((navigation.status_code, navigation.headers['location']), (303, '/login'))
+                self.assertNotIn('www-authenticate', navigation.headers)
+            for headers in ({'Accept': 'text/html'}, {'Sec-Fetch-Mode': 'cors'}):
+                response = client.get('/api/private', headers=headers)
+                self.assertEqual(response.status_code, 401)
+                self.assertNotIn('www-authenticate', response.headers)
+            response = client.get('/api/private')
+            self.assertEqual(response.status_code, 401)
+            self.assertIn('Basic', response.headers['www-authenticate'])
+            self.assertEqual(client.get('/api/private', auth=('jenkins', 'fixture-pass')).json(), {'ok': True})
+
     def test_studio_api_requires_authentication_and_same_origin(self):
         password = studio_password(main.db_path.parent)
         with TestClient(main.app) as client:
