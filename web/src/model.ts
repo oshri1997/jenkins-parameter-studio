@@ -67,6 +67,10 @@ export const catalog = {
   'List Subversion Tags': Tags,
   'Matrix Combinations': Grid2X2,
   'Artifact Repository': Package,
+  'Artifactory Folders': PackageOpen,
+  'Artifactory Helm': Package,
+  'Artifactory Repositories': Server,
+  'Artifactory Helm Packages': PackageOpen,
   'JFrog Pipelines': Workflow,
   'Tool Version': Wrench,
 } as const;
@@ -133,6 +137,13 @@ export type Parameter = {
   paramType?: string;
   artifactName?: string;
   repoName?: string;
+  folderPath?: string;
+  helmField?: string;
+  helmChart?: string;
+  helmIndexPath?: string;
+  repositoryParameter?: string;
+  chartParameter?: string;
+  folderParameter?: string;
   versionRegex?: string;
   resultsCount?: number;
   filterRegex?: string;
@@ -203,8 +214,17 @@ export const valueList = (value: string) =>
     .split(/[\n,]/)
     .map((s) => s.trim())
     .filter(Boolean);
+export const artifactoryKinds: Kind[] = [
+  'Artifactory Repositories', 'Artifactory Folders', 'Artifactory Helm', 'Artifactory Helm Packages',
+];
+export const artifactoryReferenceFields = ['repositoryParameter', 'chartParameter', 'folderParameter'] as const;
+export const artifactoryRefs = (p: Parameter) =>
+  artifactoryReferenceFields.flatMap((key) => {
+    if (!integrationFields[p.type]?.includes(key) || (key === 'chartParameter' && p.helmField === 'name')) return [];
+    return p[key] ? [p[key]] : [];
+  });
 export const refs = (p: Parameter) => [
-  ...new Set([...p.refs, ...p.rules.flatMap((r) => r.tests.map((t) => t.field)).filter(Boolean)]),
+  ...new Set([...p.refs, ...artifactoryRefs(p), ...p.rules.flatMap((r) => r.tests.map((t) => t.field)).filter(Boolean)]),
 ];
 const referenceActions = ['show', 'hide', 'default', 'info'];
 const choiceActions = ['options', 'default'];
@@ -274,6 +294,33 @@ export const integrationFields: Partial<Record<Kind, (keyof Parameter)[]>> = {
     'selectEntry',
     'submitValue',
   ],
+  'Artifactory Folders': [
+    'serverUrl',
+    'projectKey',
+    'repositoryParameter',
+    'repoName',
+    'folderPath',
+    'gitCredentials',
+    'choiceType',
+    'artifactSort',
+  ],
+  'Artifactory Helm': [
+    'helmField',
+    'chartParameter',
+    'helmChart',
+    'serverUrl',
+    'projectKey',
+    'repositoryParameter',
+    'repoName',
+    'helmIndexPath',
+    'gitCredentials',
+    'choiceType',
+  ],
+  'Artifactory Repositories': ['serverUrl', 'projectKey', 'gitCredentials', 'choiceType'],
+  'Artifactory Helm Packages': [
+    'serverUrl', 'projectKey', 'repositoryParameter', 'repoName', 'folderPath', 'folderParameter',
+    'gitCredentials', 'choiceType',
+  ],
   'JFrog Pipelines': ['trim'],
   'Tool Version': ['toolName', 'currentTool'],
 };
@@ -320,6 +367,13 @@ export const fieldLabels: Record<string, string> = {
   paramType: 'Param type',
   artifactName: 'Artifact name',
   repoName: 'Repo name',
+  folderPath: 'Base folder',
+  helmField: 'List values',
+  helmChart: 'Helm chart name',
+  helmIndexPath: 'Index file path',
+  repositoryParameter: 'Repository from parameter',
+  chartParameter: 'Chart from parameter',
+  folderParameter: 'Folder from parameter',
   versionRegex: 'Version regex',
   resultsCount: 'Results count',
   filterRegex: 'Filter regex',
@@ -342,6 +396,7 @@ export const fieldOptions: Record<string, string[]> = {
   serverType: ['artifactory', 'nexus'],
   paramType: ['version', 'path', 'repository'],
   artifactSort: ['asc', 'desc'],
+  helmField: ['name', 'version', 'appVersion', 'combined'],
   selectEntry: ['none', 'first', 'last'],
   submitValue: ['both', 'label', 'path'],
 };
@@ -390,6 +445,10 @@ export const fieldDefaults: Record<string, string | boolean | number> = {
   serverUrl: '',
   artifactName: '',
   repoName: '',
+  folderPath: '',
+  helmField: 'version',
+  helmChart: '',
+  helmIndexPath: '',
   versionRegex: '',
   currentTool: false,
   toolName: '',

@@ -28,7 +28,7 @@ import {
 import { Canvas, Conditions, Inspector, Library } from './Editor';
 import { Connections, Dialog, ExistingJobPicker, Export, JobLink, Preview, Wizard } from './Dialogs';
 import { TextParameterDialog } from './TextParameterDialog';
-import { api, blank, demo, refs, type Kind, type Parameter, type Profile, type Workspace } from './model';
+import { api, artifactoryReferenceFields, blank, demo, refs, type Kind, type Parameter, type Profile, type Workspace } from './model';
 
 type Modal =
   | 'new'
@@ -202,6 +202,8 @@ function App() {
         return {
           ...p,
           refs: p.refs.map((ref) => (ref === oldName ? newName : ref)),
+          ...Object.fromEntries(artifactoryReferenceFields.filter((field) => p[field] && p[field] === oldName)
+            .map((field) => [field, newName])),
           rules: p.rules.map((rule) => ({
             ...rule,
             tests: rule.tests.map((test) => (test.field === oldName ? { ...test, field: newName } : test)),
@@ -218,7 +220,7 @@ function App() {
       !window.confirm(
         'Delete ' +
           current.name +
-          ' and its related conditions in ' +
+          ' and its references in ' +
           dependents.map((p) => p.name).join(', ') +
           '?',
       )
@@ -231,6 +233,8 @@ function App() {
         .map((p) => ({
           ...p,
           refs: p.refs.filter((name) => name !== current.name),
+          ...Object.fromEntries(artifactoryReferenceFields.filter((field) => p[field] && p[field] === current.name)
+            .map((field) => [field, ''])),
           rules: p.rules
             .map((rule) => ({ ...rule, tests: rule.tests.filter((t) => t.field !== current.name) }))
             .filter((rule) => rule.tests.length),

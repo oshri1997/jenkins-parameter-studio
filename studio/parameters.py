@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from lxml import etree as ET
 
-from . import extra
+from . import artifactory, extra
 
 TYPES = {
     **extra.TYPES,
@@ -56,7 +56,7 @@ def add(parent, key, value, **attributes):
 
 
 def dependencies(p):
-    return list(dict.fromkeys([*[ref for ref in p.get('refs', []) if ref], *[
+    return list(dict.fromkeys([*artifactory.references(p), *[ref for ref in p.get('refs', []) if ref], *[
         test['field'] for rule in p.get('rules', []) for test in rule.get('tests', []) if test.get('field')
     ]]))
 
@@ -76,8 +76,10 @@ def validate(parameters):
                 parse(p['rawXml'])
             except ValueError:
                 errors.append(f'{name}: invalid plugin XML')
-        if p.get('type') not in TYPES and not p.get('rawXml'):
+        if p.get('type') not in TYPES and p.get('type') not in artifactory.KINDS and not p.get('rawXml'):
             errors.append(f'{name}: unrecognized type')
+        if p.get('type') in artifactory.KINDS:
+            errors.extend(f'{name}: {msg}' for msg in artifactory.errors(p))
         if p.get('type') in extra.TYPES:
             errors.extend(f'{name}: {msg}' for msg in extra.errors(p, names))
         if p.get('type') in ('Git Parameter', 'List Git Branches'):
@@ -192,7 +194,8 @@ def definition(p, pipeline=False):
     original_kind = p['type']
     name, description = p['name'], p.get('description', '')
     default, options = p.get('default', ''), p.get('options', [])
-    kind = original_kind
+    artifactory_picker = original_kind in artifactory.KINDS
+    kind = ('Reactive' if artifactory.references(p) else 'Active Choices') if artifactory_picker else original_kind
     if kind in {'Choice', 'Active Choices'} and any(rule['action'] in jenkins_actions(p) for rule in p.get('rules', [])):
         kind = 'Reactive'
     if kind == 'Choice' and p.get('filterable'):
@@ -206,7 +209,7 @@ def definition(p, pipeline=False):
         return extra.build(p, raw)
     tag = TYPES.get(kind)
     generated_rules = any(rule['action'] in jenkins_actions(p) for rule in p.get('rules', []))
-    if raw is not None and (raw.tag == tag or tag is None):
+    if not artifactory_picker and raw is not None and (raw.tag == tag or tag is None):
         original = import_definition(raw)
         editable = ('default', 'options', 'refs', 'script', 'fallback', 'regex', 'message', 'gitType', 'repository', 'credentialType', 'branchFilter', 'tagFilter', 'sortMode', 'quickFilter', 'listSize', 'filterable', 'filterLength')
         changed = {key for key in editable if p.get(key, original.get(key)) != original.get(key)}
@@ -251,7 +254,7 @@ def definition(p, pipeline=False):
                            'quickFilterEnabled': p.get('quickFilter', True), 'listSize': p.get('listSize', 10), 'requiredParameter': False}.items():
             add(node, key, value)
     if kind in ACTIVE:
-        primary, fallback = active_script(p, kind)
+        primary, fallback = (artifactory.script(p), 'return []') if artifactory_picker else active_script(p, kind)
         prior_id = val(raw, 'randomName') if raw is not None else ''
         stable_id = uuid.uuid5(uuid.NAMESPACE_URL, str(p.get('id') or name))
         add(node, 'randomName', prior_id or f'choice-parameter-{stable_id.int % (10**16)}')
@@ -259,18 +262,21 @@ def definition(p, pipeline=False):
         for key, source in [('secureScript', primary), ('secureFallbackScript', fallback)]:
             secure = add(script, key, '')
             add(secure, 'script', source)
-            add(secure, 'sandbox', True)
-        add(node, 'choiceType', 'ET_FORMATTED_HTML' if kind == 'Reactive Reference' else 'PT_SINGLE_SELECT')
+            # Approve the exact Artifactory script instead of granting network and
+            # credential-access signatures to all scripts in the sandbox.
+            add(secure, 'sandbox', not artifactory_picker or key == 'secureFallbackScript')
+        choice_type = 'ET_FORMATTED_HTML' if kind == 'Reactive Reference' else 'PT_SINGLE_SELECT'
+        add(node, 'choiceType', p.get('choiceType', choice_type) if artifactory_picker else choice_type)
         if kind != 'Active Choices':
             # XStream loads definitions without calling the constructor that initializes this map.
             add(node, 'parameters', '', **{'class': 'linked-hash-map'})
-            add(node, 'referencedParameters', ','.join(dependencies(p)))
+            add(node, 'referencedParameters', ','.join(artifactory.references(p) if artifactory_picker else dependencies(p)))
         if kind == 'Reactive Reference':
             add(node, 'omitValueField', True)
         else:
             add(node, 'filterable', p.get('filterable', False))
             add(node, 'filterLength', p.get('filterLength', 1))
-    if raw is not None and raw.tag == tag:
+    if not artifactory_picker and raw is not None and raw.tag == tag:
         # Patch only edited fields so plugin-specific settings survive a Studio edit.
         fields = {'name', 'description'}
         mapping = {'default': 'defaultValue', 'options': 'choices', 'refs': 'referencedParameters',
@@ -309,6 +315,13 @@ def import_definition(node):
     details = extra.read(node, kind)
     if details is None:
         kind, details = 'Imported XML', {}
+    if kind in {'Active Choices', 'Reactive'} and val(node, 'script/secureScript/sandbox') == 'false':
+        source = artifactory.read(val(node, 'script/secureScript/script'))
+        if source is not None:
+            kind, details = source['type'], {
+                **source, 'choiceType': val(node, 'choiceType', 'PT_SINGLE_SELECT'),
+                'script': '', 'fallback': '', 'refs': [],
+            }
     return dict(id=uuid.uuid4().hex, type=kind, name=val(node, 'name'), description=val(node, 'description'),
                 default='' if kind == 'Password' else val(node, 'defaultValue'), options=options,
                 refs=split_values(val(node, 'referencedParameters')), rules=[],
@@ -413,6 +426,8 @@ def warnings(xml, parameters):
     if re.search(r'\b(?:parameters|properties)\s*[{(]', script) or root.find('definition/scriptPath') is not None:
         warnings.append('This Pipeline may declare parameters in a Jenkinsfile. A subsequent build may overwrite the job configuration.')
     for p in parameters:
+        if p.get('type') in artifactory.KINDS:
+            warnings.append(f'{p["name"]}: Jenkins may require an administrator to approve the generated Artifactory script.')
         if p.get('type') == 'Git Parameter' and p.get('gitType') == 'PT_BRANCH_TAG' and p.get('branchFilter') != '.*':
             warnings.append(f'{p["name"]}: short names can overlap. Verify tag naming rules against your repository.')
         unsupported = sorted({r['action'] for r in p.get('rules', [])} - jenkins_actions(p))

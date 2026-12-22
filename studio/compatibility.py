@@ -34,6 +34,13 @@ def requirements(config, folders=False):
     for node in definitions:
         name = xml.val(node, 'name', node.tag)
         kind = types.get(node.tag)
+        if kind in {'Active Choices', 'Reactive'}:
+            source = xml.artifactory.read(xml.val(node, 'script/secureScript/script'))
+            if source:
+                if source['gitCredentials']:
+                    required['credentials'].add(name)
+                if source['type'] == xml.artifactory.HELM:
+                    required['snakeyaml-api'].add(name)
         if not kind and not node.get('plugin') and not node.tag.startswith('hudson.model.'):
             unknown.append(name)
         for plugin in PROVIDERS.get(kind, ()):

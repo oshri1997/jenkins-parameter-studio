@@ -108,6 +108,12 @@ function levels(p: Parameter, inputs: Record<string, string>) {
 
 function runtimeHint(p: Parameter, git: boolean, customScript: boolean) {
   if (git) return 'Jenkins loads refs from Git. Use a sample ref to test the form.';
+  if (p.type === 'Artifactory Folders')
+    return 'Jenkins loads folder names from Artifactory. Enter a sample name to test the form.';
+  if (p.type === 'Artifactory Helm')
+    return 'Jenkins loads the Helm index from Artifactory. Enter a sample value to test the form.';
+  if (p.type === 'Artifactory Repositories' || p.type === 'Artifactory Helm Packages')
+    return 'Jenkins loads Artifactory choices when the build form opens. Enter a sample value here.';
   if (p.type === 'Credentials')
     return 'Jenkins lists credentials available to the build user. Use a sample ID.';
   if (customScript || p.type === 'Imported XML')
@@ -909,6 +915,10 @@ export function Wizard({
         'REST Multi List',
         'List Subversion Tags',
         'Artifact Repository',
+        'Artifactory Folders',
+        'Artifactory Helm',
+        'Artifactory Repositories',
+        'Artifactory Helm Packages',
       ].includes(p.type) ||
       (mode === 'create' && p.type === 'Git Parameter' && p.gitUrl),
   );

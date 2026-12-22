@@ -5,13 +5,111 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from studio import main, extra, compatibility, parameters as xml
 from studio.access import protect_studio, studio_password
 
 
 class StudioTests(unittest.TestCase):
+    def test_artifactory_folders_round_trip_through_jenkins_config(self):
+        parameter = main.ParameterInput(
+            name='ARTIFACT_FOLDER', type='Artifactory Folders',
+            serverUrl='https://artifactory.example.com/artifactory', projectKey='x',
+            repoName='x-foo', folderPath='releases/helm charts', gitCredentials='artifactory-reader',
+            choiceType='PT_MULTI_SELECT', artifactSort='desc',
+        ).model_dump()
+        config = xml.new_config('Freestyle', [parameter])
+        node = xml.parse(config).find('.//org.biouno.unochoice.ChoiceParameter')
+        source = xml.val(node, 'script/secureScript/script')
+        self.assertEqual(xml.val(node, 'choiceType'), 'PT_MULTI_SELECT')
+        self.assertEqual(xml.val(node, 'script/secureScript/sandbox'), 'false')
+        self.assertEqual(xml.val(node, 'script/secureFallbackScript/sandbox'), 'true')
+        imported, = xml.import_xml(config)
+        for field in ('type', 'serverUrl', 'projectKey', 'repoName', 'folderPath',
+                      'gitCredentials', 'choiceType', 'artifactSort'):
+            self.assertEqual(imported[field], parameter[field])
+        self.assertNotIn('script', xml.artifactory.read(source))
+        self.assertIsNone(xml.artifactory.read(source + '\nreturn []'))
+        required, unknown = compatibility.requirements(config)
+        self.assertEqual(set(required), {'uno-choice', 'script-security', 'credentials'})
+        self.assertFalse(unknown)
+        edited = xml.update(config, [{**imported, 'folderPath': 'latest'}])
+        self.assertEqual(xml.import_xml(edited)[0]['folderPath'], 'latest')
+
+    def test_artifactory_folders_reject_invalid_source(self):
+        parameter = {
+            'type': 'Artifactory Folders', 'name': 'FOLDER',
+            'serverUrl': 'https://reader@artifactory.example.com/artifactory',
+            'repoName': 'foo/bar', 'folderPath': '../releases',
+        }
+        self.assertEqual(len(xml.validate([parameter])), 3)
+
+    def test_artifactory_helm_round_trip_and_plugin_requirements(self):
+        parameter = main.ParameterInput(
+            name='APP_VERSION', type='Artifactory Helm', serverUrl='https://example.com/artifactory',
+            repoName='foo', projectKey='x', helmChart='my-chart', helmField='appVersion',
+            helmIndexPath='releases/helm charts/index.yaml', choiceType='PT_MULTI_SELECT',
+        ).model_dump()
+        config = xml.new_config('Pipeline', [parameter])
+        imported, = xml.import_xml(config)
+        for field in ('type', 'helmField', 'helmChart', 'helmIndexPath', 'choiceType', 'repoName', 'projectKey'):
+            self.assertEqual(imported[field], parameter[field])
+        required, unknown = compatibility.requirements(config)
+        self.assertEqual(required['snakeyaml-api'], {'APP_VERSION'})
+        self.assertFalse(unknown)
+        self.assertEqual(xml.validate([{**imported, 'helmField': 'name', 'helmChart': ''}]), [])
+        self.assertTrue(xml.validate([{**imported, 'helmChart': ''}]))
+        self.assertTrue(xml.validate([{**imported, 'helmIndexPath': '../index.yaml'}]))
+
+    def test_artifactory_cascading_configuration(self):
+        base = {'serverUrl': 'https://example.com/artifactory', 'projectKey': 'x'}
+        parameters = [
+            {**base, 'type': 'Artifactory Repositories', 'name': 'REPO'},
+            {**base, 'type': 'Artifactory Helm', 'name': 'CHART', 'helmField': 'name',
+             'repositoryParameter': 'REPO'},
+            {**base, 'type': 'Artifactory Helm', 'name': 'VERSION', 'helmField': 'combined',
+             'repositoryParameter': 'REPO', 'chartParameter': 'CHART'},
+            {**base, 'type': 'Artifactory Folders', 'name': 'FOLDER', 'repositoryParameter': 'REPO'},
+            {**base, 'type': 'Artifactory Helm Packages', 'name': 'PACKAGE', 'repositoryParameter': 'REPO',
+             'folderParameter': 'FOLDER'},
+        ]
+        config = xml.new_config('Freestyle', parameters)
+        nodes = xml.parse(config).findall('.//org.biouno.unochoice.CascadeChoiceParameter')
+        self.assertEqual([xml.val(n, 'referencedParameters') for n in nodes],
+                         ['REPO', 'REPO,CHART', 'REPO', 'REPO,FOLDER'])
+        for expected, imported in zip(parameters, xml.import_xml(config)):
+            for key, value in expected.items():
+                self.assertEqual(imported[key], value)
+        self.assertTrue(xml.validate([{**parameters[2], 'chartParameter': 'VERSION'}, *parameters[:2]]))
+
+    def test_artifactory_lookup_reports_values_and_http_status(self):
+        def response(request):
+            self.assertEqual(request.headers['Authorization'], 'Basic dXNlcjpwYXNz')
+            if request.url.path == '/artifactory/api/repositories':
+                self.assertEqual(request.url.params['project'], 'x')
+                return httpx.Response(200, json=[{'key': 'foo'}])
+            if request.url.path == '/artifactory/api/helm/foo/index.yaml':
+                return httpx.Response(200, text='entries: {demo: [{version: 1.2.0, appVersion: "3.0"}]}')
+            return httpx.Response(404)
+
+        body = main.ArtifactoryLookup(
+            parameter=main.ParameterInput(
+                type='Artifactory Helm', name='VERSION', serverUrl='https://example.com/artifactory',
+                projectKey='x', repositoryParameter='REPO', chartParameter='CHART', helmField='combined',
+            ),
+            samples={'REPO': 'foo', 'CHART': 'demo'}, username='user', password='pass',
+        )
+        client = httpx.Client(transport=httpx.MockTransport(response))
+        with patch.object(main.httpx, 'Client', return_value=client):
+            result = main.artifactory_lookup(body)
+        self.assertEqual(result['choices'], [{'value': '1.2.0', 'label': 'Chart 1.2.0 · App 3.0'}])
+        body.parameter.helmIndexPath = 'releases/index.yaml'
+        client = httpx.Client(transport=httpx.MockTransport(response))
+        with patch.object(main.httpx, 'Client', return_value=client), self.assertRaises(HTTPException) as raised:
+            main.artifactory_lookup(body)
+        self.assertIn('HTTP 404 at https://example.com/artifactory/foo/releases/index.yaml', raised.exception.detail)
+
     def test_local_access_checks_host_and_origin_without_password(self):
         app = FastAPI()
         app.middleware('http')(protect_studio(None))

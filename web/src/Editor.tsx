@@ -20,6 +20,9 @@ import {
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
 import {
   api,
+  artifactoryKinds,
+  artifactoryReferenceFields,
+  artifactoryRefs,
   type ServerType,
   actionLabels,
   actionsFor,
@@ -660,6 +663,61 @@ function Levels({ p, update }: { p: Parameter; update: (data: Partial<Parameter>
     </>
   );
 }
+function ArtifactoryLookup({ parameter }: { parameter: Parameter }) {
+  const [samples, setSamples] = useState<Record<string, string>>({});
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<{
+    url: string; count: number; choices: { value: string; label: string }[];
+  }>();
+  const references = [...new Set(artifactoryRefs(parameter))];
+  async function testLookup() {
+    setBusy(true);
+    setError('');
+    setResult(undefined);
+    try {
+      setResult(await api('/artifactory/lookup', 'POST', { parameter, samples, username, password }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Artifactory lookup failed');
+    } finally {
+      setPassword('');
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="advanced">
+      <summary>Test lookup</summary>
+      <p>Studio makes a read-only request. Jenkins uses its credential when the build form opens.</p>
+      {references.map((name) => (
+        <Field key={name} label={'Test value for ' + name}>
+          <input value={samples[name] || ''} onChange={(e) => setSamples({ ...samples, [name]: e.target.value })} />
+        </Field>
+      ))}
+      <Field label="Artifactory test username" hint="Optional for a public repository. Test credentials are not saved.">
+        <input value={username} autoComplete="off" onChange={(e) => setUsername(e.target.value)} />
+      </Field>
+      <Field label="Artifactory test password or token">
+        <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </Field>
+      <button type="button" className="button secondary full" disabled={busy} onClick={testLookup}>
+        {busy ? 'Checking Artifactory…' : 'Run lookup'}
+      </button>
+      {error && <p role="alert" style={{ overflowWrap: 'anywhere' }}>{error}</p>}
+      {result && (
+        <div role="status">
+          <p style={{ overflowWrap: 'anywhere' }}>{result.url}</p>
+          <p>{result.count} {result.count === 1 ? 'result' : 'results'}{result.count > result.choices.length ? ' (first 20 shown)' : ''}</p>
+          <ul>
+            {result.choices.map(({ value, label }) => <li key={value}>{label}</li>)}
+          </ul>
+        </div>
+      )}
+    </details>
+  );
+}
+
 export function Inspector({
   p,
   workspace,
@@ -690,6 +748,10 @@ export function Inspector({
   const Icon = iconFor(p.type),
     siblings = workspace.parameters.filter((item) => (item.group || '') === (p.group || ''));
   const index = siblings.findIndex((item) => item.id === p.id);
+  const artifactory = artifactoryKinds.includes(p.type);
+  const sourceParameters = workspace.parameters
+    .slice(0, workspace.parameters.findIndex((item) => item.id === p.id))
+    .filter((item) => item.name && item.choiceType !== 'PT_MULTI_SELECT' && item.choiceType !== 'PT_CHECKBOX');
   return (
     <aside className="inspector">
       <div className="inspector-title">
@@ -743,10 +805,56 @@ export function Inspector({
                 installations.
               </p>
             )}
+            {p.type === 'Artifactory Folders' && (
+              <p role="note">
+                Jenkins lists immediate subfolders when the build form opens. Uses Active Choices
+                and may require administrator script approval.
+              </p>
+            )}
+            {p.type === 'Artifactory Helm' && (
+              <p role="note">
+                Jenkins reads the existing Helm index when the build form opens. Uses Active Choices
+                and may require administrator script approval.
+              </p>
+            )}
             {integrationFields[p.type]?.map((key) => {
+              if (key === 'repoName' && p.repositoryParameter) return null;
+              if (key === 'chartParameter' && p.helmField === 'name') return null;
+              if (key === 'helmChart' && (p.helmField === 'name' || p.chartParameter)) return null;
               const value = p[key] ?? fieldDefaults[key] ?? '';
               const label = fieldLabels[key];
-              const choices = fieldOptions[key];
+              if (artifactoryReferenceFields.some((field) => field === key))
+                return (
+                  <Field key={key} label={label} hint="Optional. Choose an earlier single-value field.">
+                    <select value={String(value)} onChange={(e) => update({ [key]: e.target.value })}>
+                      <option value="">None</option>
+                      {!!value && !sourceParameters.some((item) => item.name === value) && (
+                        <option value={String(value)}>{String(value)} (unavailable)</option>
+                      )}
+                      {sourceParameters.map((item) => (
+                        <option key={item.id} value={item.name}>{item.name}</option>
+                      ))}
+                    </select>
+                  </Field>
+                );
+              const choices =
+                artifactory && key === 'choiceType'
+                  ? ['PT_SINGLE_SELECT', 'PT_MULTI_SELECT']
+                  : fieldOptions[key];
+              const hints: Partial<Record<keyof Parameter, string>> = {
+                serverUrl: 'Artifactory base URL, such as https://artifactory.example.com/artifactory.',
+                projectKey: 'Optional. Limits the lookup to this project.',
+                repoName: 'Full repository key shown in Artifactory, such as x-foo.',
+                folderPath: 'Leave empty for the repository root, or enter a path such as releases/helm.',
+                helmChart: 'Use the chart name listed under entries in index.yaml.',
+                helmIndexPath: 'Leave empty for the Helm repository index, or enter a file path such as releases/index.yaml.',
+                gitCredentials: 'Jenkins username and password credential ID. Leave empty for anonymous access.',
+              };
+              const optionLabels: Record<string, string> = artifactory
+                ? { PT_SINGLE_SELECT: 'Single selection', PT_MULTI_SELECT: 'Multiple selection',
+                    name: 'Chart names', version: 'Chart versions (chartVersion)',
+                    appVersion: 'Application versions (appVersion)', combined: 'Chart and application versions' }
+                : {};
               if (typeof value === 'boolean')
                 return (
                   <label key={key} className="checkline">
@@ -759,11 +867,13 @@ export function Inspector({
                   </label>
                 );
               return (
-                <Field key={key} label={label}>
+                <Field key={key} label={label} hint={artifactory ? hints[key] : undefined}>
                   {choices ? (
                     <select value={String(value)} onChange={(e) => update({ [key]: e.target.value })}>
                       {choices.map((option) => (
-                        <option key={option}>{option}</option>
+                        <option key={option} value={option}>
+                          {optionLabels[option] || option}
+                        </option>
                       ))}
                     </select>
                   ) : (
@@ -778,6 +888,7 @@ export function Inspector({
                 </Field>
               );
             })}
+            {artifactory && <ArtifactoryLookup key={p.id} parameter={p} />}
             {p.type === 'Run Parameter' && (
               <>
                 <Field label="Source job" hint="Full Jenkins path, including any folders.">

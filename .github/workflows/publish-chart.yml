@@ -45,6 +45,10 @@ jobs:
           version="$(awk '$1 == "version:" {print $2}' <<<"$metadata")"
           app_version="$(awk '$1 == "appVersion:" {gsub(/"/, "", $2); print $2}' <<<"$metadata")"
           [[ "$version" == "${RELEASE_TAG#v}" && "$app_version" == "$version" ]]
+          deployment="$(helm template studio "$CHART" --show-only templates/deployment.yaml)"
+          image="$(awk '$1 == "image:" {gsub(/"/, "", $2); print $2}' <<<"$deployment")"
+          [[ "$image" == "docker.io/oshri1997/jenkins-parameter-studio:$RELEASE_TAG" ]]
+          docker buildx imagetools inspect "$image"
           helm lint --strict "$CHART"
           helm package "$CHART" --destination "$RUNNER_TEMP"
 

@@ -5,7 +5,7 @@ Deploy Studio alongside an existing Jenkins server. The chart runs one Studio re
 ## Install
 
 ```sh
-helm upgrade --install studio ./jenkins-parameter-studio-1.0.7.tgz \
+helm upgrade --install studio ./jenkins-parameter-studio-1.0.8.tgz \
   --namespace jenkins-studio --create-namespace --wait
 kubectl -n jenkins-studio port-forward svc/studio 8085:8085
 ```
@@ -31,7 +31,7 @@ Create a ConfigMap in the release namespace before deploying with a custom Jenki
 ```sh
 kubectl create namespace jenkins-studio --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n jenkins-studio create configmap studio-jenkins-ca --from-file=ca.pem=elta-ca.pem
-helm upgrade --install studio ./jenkins-parameter-studio-1.0.7.tgz \
+helm upgrade --install studio ./jenkins-parameter-studio-1.0.8.tgz \
   --namespace jenkins-studio --set jenkinsCA.configMapName=studio-jenkins-ca --wait
 ```
 
@@ -50,7 +50,7 @@ outbound to Jenkins.
 kubectl create namespace jenkins-studio --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n jenkins-studio create secret tls studio-tls --cert=studio.crt --key=studio.key
 kubectl -n jenkins-studio create secret generic studio-login --from-literal=password="$STUDIO_PASSWORD"
-helm upgrade --install studio ./jenkins-parameter-studio-1.0.7.tgz \
+helm upgrade --install studio ./jenkins-parameter-studio-1.0.8.tgz \
   --namespace jenkins-studio --set service.type=NodePort \
   --set tls.existingSecret=studio-tls --set auth.existingSecret=studio-login --wait
 ```

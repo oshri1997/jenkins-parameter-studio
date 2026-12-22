@@ -13,13 +13,14 @@ from threading import Lock
 from urllib.parse import quote, urlsplit
 
 import httpx
+import yaml
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator
 
 from . import parameters as xml
-from . import compatibility
+from . import artifactory, compatibility
 from .access import protect_studio, studio_password
 
 app = FastAPI(title='Jenkins Parameter Studio')
@@ -142,6 +143,13 @@ class ParameterInput(BaseModel):
     paramType: str = 'version'
     artifactName: str = ''
     repoName: str = ''
+    folderPath: str = ''
+    helmField: str = 'version'
+    helmChart: str = ''
+    helmIndexPath: str = ''
+    repositoryParameter: str = ''
+    chartParameter: str = ''
+    folderParameter: str = ''
     versionRegex: str = ''
     resultsCount: int = 10
     filterRegex: str = '.+'
@@ -300,6 +308,51 @@ def tls_verify():
             return ssl.create_default_context(capath=path) if key == 'SSL_CERT_DIR' else ssl.create_default_context(cafile=path)
     context = ssl.create_default_context()
     return context if context.get_ca_certs() else True
+
+
+class ArtifactoryLookup(BaseModel):
+    parameter: ParameterInput
+    samples: dict[str, str] = Field(default_factory=dict)
+    username: str = ''
+    password: SecretStr = SecretStr('')
+
+
+@app.post('/api/artifactory/lookup')
+def artifactory_lookup(body: ArtifactoryLookup):
+    parameter = body.parameter.model_dump()
+    if parameter['type'] not in artifactory.KINDS:
+        raise HTTPException(422, 'Choose an Artifactory parameter')
+    errors = list(artifactory.errors(parameter))
+    if errors:
+        raise HTTPException(422, '. '.join(errors))
+    password = body.password.get_secret_value()
+    auth = (body.username, password) if body.username else None
+    if password and not auth:
+        raise HTTPException(422, 'Enter the Artifactory username for this test')
+    with httpx.Client(timeout=8, follow_redirects=False, trust_env=False, verify=tls_verify()) as client:
+        def fetch(url, is_yaml):
+            headers = {'Accept': 'application/yaml, application/x-yaml, text/yaml, */*' if is_yaml else 'application/json'}
+            try:
+                with client.stream('GET', url, auth=auth, headers=headers) as response:
+                    if response.status_code != 200:
+                        raise HTTPException(502, f'Artifactory HTTP {response.status_code} at {url}')
+                    content = bytearray()
+                    for chunk in response.iter_bytes():
+                        content.extend(chunk)
+                        if len(content) > 3_000_000:
+                            raise HTTPException(502, f'Artifactory response is too large to preview at {url}')
+            except httpx.RequestError:
+                raise HTTPException(502, f'Could not connect to {url}. Check connectivity and the trusted CA.') from None
+            try:
+                return yaml.safe_load(content.decode('utf-8')) if is_yaml else json.loads(content)
+            except (ValueError, yaml.YAMLError):
+                raise HTTPException(502, f'Unexpected Artifactory response format at {url}') from None
+
+        try:
+            return artifactory.lookup(parameter, body.samples, fetch)
+        except (TypeError, AttributeError, ValueError) as error:
+            detail = str(error) if isinstance(error, ValueError) else 'Unexpected Artifactory response structure'
+            raise HTTPException(422, detail) from None
 
 
 def send(profile, method, path, content=None, params=None, allowed=()):
